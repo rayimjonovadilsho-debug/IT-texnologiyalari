@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT-Texnologiyalar — O'zgarishlar tarixi</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <div>
+            <h1>«IT-Texnologiyalar» MChJ</h1>
+            <p>Tizimdagi barcha o'zgarishlar tarixi</p>
+        </div>
+        <button class="theme-toggle-btn" onclick="toggleTheme()">🌙 / ☀️ Rejim</button>
+    </header>
+
+    <nav id="mainNav"></nav>
+
+    <div class="stats-grid">
+        <div class="stat-card" style="--c:#3b82f6"><div class="title">🕓 Jami yozuvlar</div><div class="value" id="sTotal">0</div></div>
+        <div class="stat-card" style="--c:#10b981"><div class="title">📅 Bugun</div><div class="value" id="sToday">0</div></div>
+        <div class="stat-card" style="--c:#ef4444"><div class="title">🗑️ O'chirishlar</div><div class="value" id="sDelete">0</div></div>
+        <div class="stat-card" style="--c:#8b5cf6"><div class="title">👤 Oxirgi faollik</div><div class="value" id="sLast" style="font-size:15px">—</div></div>
+    </div>
+
+    <section>
+        <div class="section-header">
+            <h2>📜 Amallar jurnali</h2>
+            <div class="controls">
+                <input type="text" id="search" placeholder="Qidirish...">
+                <select id="actionFilter"></select>
+                <select id="userFilter"></select>
+                <input type="date" id="dateFilter">
+                <button class="btn" onclick="exportHistory()">📊 CSV</button>
+                <button class="btn btn-danger admin-only" onclick="clearHistory()">🧹 Tozalash</button>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table>
+                <thead><tr><th>Vaqt</th><th>Foydalanuvchi</th><th>Amal</th><th>Tafsilot</th></tr></thead>
+                <tbody id="histBody"></tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<script src="common.js"></script>
+<script>
+    const $ = id => document.getElementById(id);
+
+    function badgeFor(action) {
+        const a = action.toLowerCase();
+        if (a.includes("o'chir") || a.includes('tozala')) return 'badge-danger';
+        if (a.includes("qo'sh")) return 'badge-success';
+        if (a.includes('tahrir') || a.includes("o'zgar")) return 'badge-warning';
+        if (a.includes('kirish') || a.includes('chiqish')) return 'badge-info';
+        return 'badge-purple';
+    }
+
+    function fmtTime(iso) {
+        const d = new Date(iso);
+        return toDateStr(d) + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    }
+
+    function fillFilters() {
+        const h = getJSON(HISTORY_KEY, []);
+        const actions = [...new Set(h.map(x => x.action))].sort();
+        const users = [...new Set(h.map(x => x.user))].sort();
+        $('actionFilter').innerHTML = '<option value="all">Barcha amallar</option>' + actions.map(a => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join('');
+        $('userFilter').innerHTML = '<option value="all">Barcha foydalanuvchilar</option>' + users.map(u => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('');
+    }
+
+    function filtered() {
+        const q = $('search').value.toLowerCase();
+        const a = $('actionFilter').value, u = $('userFilter').value, d = $('dateFilter').value;
+        return getJSON(HISTORY_KEY, []).filter(x =>
+            (x.action + ' ' + x.details + ' ' + x.user).toLowerCase().includes(q) &&
+            (a === 'all' || x.action === a) &&
+            (u === 'all' || x.user === u) &&
+            (!d || toDateStr(new Date(x.time)) === d));
+    }
+
+    function render() {
+        const all = getJSON(HISTORY_KEY, []);
+        const list = filtered();
+        $('histBody').innerHTML = list.length ? list.map(x => `
+            <tr>
+                <td style="white-space:nowrap">${fmtTime(x.time)}</td>
+                <td>${escapeHtml(x.user)}</td>
+                <td><span class="badge ${badgeFor(x.action)}">${escapeHtml(x.action)}</span></td>
+                <td>${escapeHtml(x.details)}</td>
+            </tr>`).join('') : '<tr><td colspan="4" class="empty">Yozuv topilmadi</td></tr>';
+
+        $('sTotal').textContent = all.length;
+        $('sToday').textContent = all.filter(x => toDateStr(new Date(x.time)) === todayStr()).length;
+        $('sDelete').textContent = all.filter(x => x.action.toLowerCase().includes("o'chir")).length;
+        $('sLast').textContent = all[0] ? `${all[0].user} · ${fmtTime(all[0].time)}` : '—';
+    }
+
+    function exportHistory() {
+        downloadCSV(`Tarix_${todayStr()}.csv`, ['Vaqt', 'Foydalanuvchi', 'Amal', 'Tafsilot'],
+            filtered().map(x => [fmtTime(x.time), x.user, x.action, x.details]));
+    }
+
+    function clearHistory() {
+        if (!requireAdmin()) return;
+        if (!confirm("Butun tarixni o'chirasizmi? Bu amalni qaytarib bo'lmaydi.")) return;
+        setJSON(HISTORY_KEY, []);
+        logHistory('Tarix tozalandi', "Barcha yozuvlar o'chirildi");
+        fillFilters();
+        render();
+        showToast('Tarix tozalandi', 'warning');
+    }
+
+    ['search'].forEach(id => $(id).addEventListener('input', render));
+    ['actionFilter', 'userFilter', 'dateFilter'].forEach(id => $(id).addEventListener('change', render));
+
+    fillFilters();
+    render();
+</script>
+</body>
+</html>

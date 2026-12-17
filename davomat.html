@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT-Texnologiyalar — Davomat va Unumdorlik</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .mark-group { display: flex; gap: 6px; flex-wrap: wrap; }
+        .mark-btn { padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border-color); background: transparent; color: var(--text-sub); cursor: pointer; font-size: 12px; font-weight: 600; }
+        .mark-btn.on[data-v="keldi"] { background: #10b981; color: #fff; border-color: #10b981; }
+        .mark-btn.on[data-v="kechikdi"] { background: #f59e0b; color: #fff; border-color: #f59e0b; }
+        .mark-btn.on[data-v="sababli"] { background: #3b82f6; color: #fff; border-color: #3b82f6; }
+        .mark-btn.on[data-v="kelmadi"] { background: #ef4444; color: #fff; border-color: #ef4444; }
+        .bar { min-width: 120px; margin-top: 4px; height: 10px; }
+        .pct { font-weight: 700; font-size: 13px; }
+        .perf-input { width: 70px; padding: 6px 8px; border: 1px solid var(--border-color); background: var(--bg-inner); color: var(--text-color); border-radius: 6px; font-size: 13px; }
+        .medal { font-size: 16px; }
+        .day-hint { font-size: 12px; color: #f59e0b; font-weight: 600; margin-bottom: 12px; min-height: 16px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <div>
+            <h1>«IT-Texnologiyalar» MChJ</h1>
+            <p>Oylik davomat va xodimlar unumdorligi ko'rsatkichlari</p>
+        </div>
+        <button class="theme-toggle-btn" onclick="toggleTheme()">🌙 / ☀️ Rejim</button>
+    </header>
+
+    <nav id="mainNav"></nav>
+
+    <div class="stats-grid">
+        <div class="stat-card" style="--c:#10b981"><div class="title">✅ Keldi (oy)</div><div class="value" id="cntKeldi">0</div><div class="sub" id="dayKeldi"></div></div>
+        <div class="stat-card" style="--c:#f59e0b"><div class="title">⏰ Kechikdi (oy)</div><div class="value" id="cntKech">0</div><div class="sub" id="dayKech"></div></div>
+        <div class="stat-card" style="--c:#3b82f6"><div class="title">📄 Sababli (oy)</div><div class="value" id="cntSab">0</div><div class="sub" id="daySab"></div></div>
+        <div class="stat-card" style="--c:#ef4444"><div class="title">❌ Kelmadi (oy)</div><div class="value" id="cntKelm">0</div><div class="sub" id="dayKelm"></div></div>
+        <div class="stat-card" style="--c:#8b5cf6"><div class="title">📊 Oylik o'rtacha davomat</div><div class="value" id="avgAtt">0%</div><div class="sub" id="avgSub"></div></div>
+    </div>
+
+    <section>
+        <div class="section-header">
+            <div>
+                <h2>📅 Kunlik Davomatni Belgilash</h2>
+                <p class="sub-text">Sanani tanlang va har bir xodim uchun holatni belgilang (avtomatik saqlanadi)</p>
+            </div>
+            <div class="controls">
+                <input type="date" id="dayPicker">
+                <input type="text" id="searchDay" placeholder="Xodim qidirish...">
+                <button class="btn" onclick="markAll('keldi')">✅ Hammasi keldi</button>
+                <button class="btn" onclick="clearDay()">🧹 Tozalash</button>
+            </div>
+        </div>
+        <div class="day-hint" id="dayHint"></div>
+        <div class="table-responsive">
+            <table>
+                <thead><tr><th>ID</th><th>Xodim</th><th>Bo'lim</th><th>Format</th><th>Holat</th></tr></thead>
+                <tbody id="dayBody"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section>
+        <div class="section-header">
+            <div>
+                <h2>🏆 Oylik Davomat va Samaradorlik Reytingi</h2>
+                <p class="sub-text">Davomat = (Keldi + Kechikdi×0.5 + Sababli) / belgilangan kunlar. Umumiy ball = Davomat×40% + Samaradorlik×60%</p>
+            </div>
+            <div class="controls">
+                <input type="month" id="monthPicker">
+                <button class="btn" onclick="exportCSV()">📊 CSV yuklab olish</button>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table>
+                <thead><tr><th>#</th><th>Xodim</th><th>Keldi</th><th>Kechikdi</th><th>Kelmadi</th><th>Davomat</th><th>Samaradorlik (%)</th><th>Umumiy ball</th></tr></thead>
+                <tbody id="monthBody"></tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<script src="common.js"></script>
+<script>
+    const $ = id => document.getElementById(id);
+    const employees = getEmployees().filter(e => e.status !== 'Ishdan ketgan');
+    const LABELS = { keldi: 'Keldi', kechikdi: 'Kechikdi', sababli: 'Sababli', kelmadi: 'Kelmadi' };
+
+    // Tuzilma: { days: { 'YYYY-MM-DD': { 'XOD-101': 'keldi' } }, perf: { 'XOD-101': 90 } }
+    function loadAtt() {
+        try { const d = JSON.parse(localStorage.getItem(ATT_KEY)); if (d && d.days) { d.perf = d.perf || {}; return d; } } catch (e) {}
+        return seedDemo();
+    }
+    function saveAtt() { localStorage.setItem(ATT_KEY, JSON.stringify(att)); }
+
+    // Namuna ma'lumot: joriy oyning o'tgan ish kunlari uchun
+    function seedDemo() {
+        const data = { days: {}, perf: {} };
+        let seed = 7;
+        const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+        const now = new Date();
+        for (let d = 1; d < now.getDate(); d++) {
+            const dt = new Date(now.getFullYear(), now.getMonth(), d);
+            if (dt.getDay() === 0 || dt.getDay() === 6) continue;
+            const key = toDateStr(dt);
+            data.days[key] = {};
+            employees.forEach(e => {
+                const r = rnd();
+                data.days[key][e.id] = r < 0.82 ? 'keldi' : r < 0.92 ? 'kechikdi' : r < 0.96 ? 'sababli' : 'kelmadi';
+            });
+        }
+        employees.forEach(e => data.perf[e.id] = 75 + Math.round(rnd() * 23));
+        localStorage.setItem(ATT_KEY, JSON.stringify(data));
+        return data;
+    }
+
+    let att = loadAtt();
+    $('dayPicker').value = todayStr();
+    $('monthPicker').value = todayStr().slice(0, 7);
+
+    function renderDay() {
+        const day = $('dayPicker').value;
+        const q = $('searchDay').value.toLowerCase();
+        const marks = att.days[day] || {};
+        $('dayBody').innerHTML = employees
+            .filter(e => e.name.toLowerCase().includes(q))
+            .map(e => `
+            <tr>
+                <td><strong>${escapeHtml(e.id)}</strong></td>
+                <td><strong>${escapeHtml(e.name)}</strong><div class="sub-text">${escapeHtml(e.pos)}</div></td>
+                <td>${escapeHtml(e.dept)}</td>
+                <td>${escapeHtml(e.format)}</td>
+                <td><div class="mark-group">
+                    ${Object.keys(LABELS).map(v => `<button class="mark-btn ${marks[e.id] === v ? 'on' : ''}" data-v="${v}" onclick="mark('${e.id}','${v}')">${LABELS[v]}</button>`).join('')}
+                </div></td>
+            </tr>`).join('');
+
+        const vals = Object.values(marks);
+        const cnt = v => vals.filter(x => x === v).length;
+        $('dayKeldi').textContent = 'Shu kun: ' + cnt('keldi');
+        $('dayKech').textContent = 'Shu kun: ' + cnt('kechikdi');
+        $('daySab').textContent = 'Shu kun: ' + cnt('sababli');
+        $('dayKelm').textContent = 'Shu kun: ' + cnt('kelmadi');
+
+        const left = employees.length - vals.length;
+        $('dayHint').textContent = !vals.length
+            ? '⚠️ Bu kunga hali davomat belgilanmagan. Pastdagi tugmalar yoki "Hammasi keldi" orqali belgilang.'
+            : left > 0 ? `⏳ ${left} nafar xodim hali belgilanmagan` : '';
+    }
+
+    function mark(id, value) {
+        const day = $('dayPicker').value;
+        att.days[day] = att.days[day] || {};
+        if (att.days[day][id] === value) delete att.days[day][id]; // qayta bosilsa bekor qilinadi
+        else att.days[day][id] = value;
+        saveAtt(); renderDay(); renderMonth();
+    }
+
+    function markAll(value) {
+        const day = $('dayPicker').value;
+        att.days[day] = att.days[day] || {};
+        employees.forEach(e => { if (!att.days[day][e.id]) att.days[day][e.id] = value; });
+        saveAtt(); renderDay(); renderMonth();
+        showToast('Belgilanmaganlar "Keldi" deb belgilandi');
+    }
+
+    function clearDay() {
+        if (!confirm("Tanlangan kun davomatini o'chirasizmi?")) return;
+        delete att.days[$('dayPicker').value];
+        saveAtt(); renderDay(); renderMonth();
+        showToast('Kun davomati tozalandi', 'warning');
+    }
+
+    function monthStats() {
+        const month = $('monthPicker').value;
+        const days = Object.keys(att.days).filter(d => d.startsWith(month));
+        return employees.map(e => {
+            const s = { keldi: 0, kechikdi: 0, sababli: 0, kelmadi: 0 };
+            days.forEach(d => { const v = att.days[d][e.id]; if (v) s[v]++; });
+            const total = s.keldi + s.kechikdi + s.sababli + s.kelmadi;
+            const attPct = total ? Math.round((s.keldi + s.kechikdi * 0.5 + s.sababli) / total * 100) : 0;
+            const perf = att.perf[e.id] ?? 80;
+            return { ...e, ...s, total, attPct, perf, score: Math.round(attPct * 0.4 + perf * 0.6) };
+        }).sort((a, b) => b.score - a.score);
+    }
+
+    function color(p) { return p >= 90 ? '#10b981' : p >= 75 ? '#3b82f6' : p >= 60 ? '#f59e0b' : '#ef4444'; }
+
+    function renderMonth() {
+        const rows = monthStats();
+        const medals = ['🥇', '🥈', '🥉'];
+        $('monthBody').innerHTML = rows.map((r, i) => `
+            <tr>
+                <td class="medal">${medals[i] || i + 1}</td>
+                <td><strong>${escapeHtml(r.name)}</strong><div class="sub-text">${escapeHtml(r.pos)}</div></td>
+                <td>${r.keldi}</td><td>${r.kechikdi}</td><td>${r.kelmadi}</td>
+                <td><span class="pct" style="color:${color(r.attPct)}">${r.attPct}%</span>
+                    <div class="bar"><div style="width:${r.attPct}%;background:${color(r.attPct)}"></div></div></td>
+                <td><input type="number" class="perf-input" min="0" max="100" value="${r.perf}" onchange="setPerf('${r.id}', this.value)"></td>
+                <td><span class="pct" style="color:${color(r.score)}">${r.score}</span></td>
+            </tr>`).join('');
+
+        const sum = k => rows.reduce((s, r) => s + r[k], 0);
+        $('cntKeldi').textContent = sum('keldi');
+        $('cntKech').textContent = sum('kechikdi');
+        $('cntSab').textContent = sum('sababli');
+        $('cntKelm').textContent = sum('kelmadi');
+
+        const withData = rows.filter(r => r.total);
+        $('avgAtt').textContent = (withData.length ? Math.round(withData.reduce((s, r) => s + r.attPct, 0) / withData.length) : 0) + '%';
+        $('avgSub').textContent = withData.length ? '' : "Bu oy uchun ma'lumot yo'q";
+    }
+
+    function setPerf(id, v) {
+        att.perf[id] = Math.max(0, Math.min(100, Number(v) || 0));
+        saveAtt(); renderMonth();
+        showToast('Samaradorlik yangilandi', 'info');
+    }
+
+    function exportCSV() {
+        downloadCSV(`Davomat_${$('monthPicker').value}.csv`,
+            ['ID', 'Ism', "Bo'lim", 'Keldi', 'Kechikdi', 'Sababli', 'Kelmadi', 'Davomat %', 'Samaradorlik %', 'Umumiy ball'],
+            monthStats().map(r => [r.id, r.name, r.dept, r.keldi, r.kechikdi, r.sababli, r.kelmadi, r.attPct, r.perf, r.score]));
+    }
+
+    $('dayPicker').addEventListener('change', renderDay);
+    $('searchDay').addEventListener('input', renderDay);
+    $('monthPicker').addEventListener('change', renderMonth);
+
+    renderDay();
+    renderMonth();
+</script>
+</body>
+</html>

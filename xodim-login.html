@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Xodim kirishi</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        body { display: flex; align-items: center; justify-content: center; }
+        .login-card { width: 100%; max-width: 400px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 18px; padding: 32px; box-shadow: 0 20px 40px rgba(0,0,0,.3); }
+        .logo { width: 60px; height: 60px; border-radius: 16px; background: linear-gradient(135deg,#059669,#10b981); display: flex; align-items: center; justify-content: center; font-size: 28px; margin: 0 auto 14px; }
+        .login-card h1 { text-align: center; font-size: 22px; }
+        .center { text-align: center; color: var(--text-sub); font-size: 13px; margin: 6px 0 24px; }
+        .pass-wrap { position: relative; }
+        .pass-wrap button { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; font-size: 16px; }
+        .error { color: #ef4444; font-size: 13px; min-height: 18px; margin-bottom: 8px; }
+    </style>
+</head>
+<body>
+<div class="login-card">
+    <div class="logo">🧑‍💻</div>
+    <h1>Xodim kabineti</h1>
+    <p class="center">Xodim ID raqami va shaxsiy parolingiz bilan kiring</p>
+    <form id="f">
+        <div class="form-group"><label>Xodim ID</label><input id="eid" placeholder="XOD-101" autocomplete="username"></div>
+        <div class="form-group"><label>Parol</label>
+            <div class="pass-wrap"><input type="password" id="epw" placeholder="••••••" autocomplete="current-password"><button type="button" id="tg">👁️</button></div>
+        </div>
+        <div class="error" id="err"></div>
+        <button class="btn btn-primary" style="width:100%;padding:12px;font-size:14px">Kirish</button>
+    </form>
+</div>
+<script src="common.js"></script>
+<script>
+    const $ = id => document.getElementById(id), LK = 'it_emp_lock';
+    const u = currentUser();
+    if (u && u.role === 'employee') location.replace('xodim.html');
+
+    $('tg').onclick = () => { $('epw').type = $('epw').type === 'password' ? 'text' : 'password'; };
+    if (sessionStorage.getItem('it_idle')) { $('err').textContent = '⏱️ 5 daqiqa harakatsiz qoldingiz, xavfsizlik uchun chiqarildi'; sessionStorage.removeItem('it_idle'); }
+
+    $('f').addEventListener('submit', async ev => {
+        ev.preventDefault();
+        const lk = getJSON(LK, { n: 0, until: 0 });
+        if (Date.now() < lk.until) { $('err').textContent = `⏳ Ko'p urinish. ${Math.ceil((lk.until - Date.now()) / 1000)} soniyadan keyin urining`; return; }
+        if (await empLogin($('eid').value, $('epw').value)) {
+            localStorage.removeItem(LK);
+            location.href = 'xodim.html';
+        } else {
+            lk.n++;
+            if (lk.n >= 5) { lk.until = Date.now() + 60000; lk.n = 0; }
+            setJSON(LK, lk);
+            $('err').textContent = "❌ ID yoki parol noto'g'ri";
+        }
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin kirishi — IT-Texnologiyalar</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        body { display: flex; align-items: center; justify-content: center; }
+        .login-card { width: 100%; max-width: 400px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 18px; padding: 32px; box-shadow: 0 20px 40px rgba(0,0,0,.3); }
+        .logo { width: 60px; height: 60px; border-radius: 16px; background: linear-gradient(135deg, #1e40af, #3b82f6); display: flex; align-items: center; justify-content: center; font-size: 28px; margin: 0 auto 14px; }
+        .login-card h1 { text-align: center; font-size: 22px; }
+        .center { text-align: center; color: var(--text-sub); font-size: 13px; margin: 6px 0 24px; }
+        .pass-wrap { position: relative; }
+        .pass-wrap button { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; font-size: 16px; }
+        .error { color: #ef4444; font-size: 13px; min-height: 18px; margin-bottom: 8px; }
+    </style>
+</head>
+<body>
+<div class="login-card">
+    <div class="logo">💻</div>
+    <h1>«IT-Texnologiyalar»</h1>
+    <p class="center">Administrator va HR uchun kirish</p>
+    <form id="loginForm">
+        <div class="form-group">
+            <label>Login</label>
+            <input id="login" autocomplete="username" placeholder="Loginni kiriting">
+        </div>
+        <div class="form-group">
+            <label>Parol</label>
+            <div class="pass-wrap">
+                <input type="password" id="password" autocomplete="current-password" placeholder="••••••">
+                <button type="button" id="togglePass">👁️</button>
+            </div>
+        </div>
+        <div class="error" id="error"></div>
+        <button type="submit" class="btn btn-primary" style="width:100%; padding:12px; font-size:14px;">Kirish</button>
+    </form>
+</div>
+
+<script src="common.js"></script>
+<script>
+    if (currentUser()) location.replace('dashboard.html');
+
+    document.getElementById('togglePass').onclick = () => {
+        const p = document.getElementById('password');
+        p.type = p.type === 'password' ? 'text' : 'password';
+    };
+
+    document.getElementById('loginForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const l = document.getElementById('login').value.trim();
+        const p = document.getElementById('password').value;
+        const err = document.getElementById('error');
+
+        if (login(l, p)) location.href = 'dashboard.html';
+        else err.textContent = "❌ Login yoki parol noto'g'ri";
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT-HR — Tashkiliy tuzilma</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .tree { display: flex; flex-direction: column; align-items: center; overflow-x: auto; padding: 10px 0 20px; }
+        .root { background: linear-gradient(135deg,#1e3a8a,#3b82f6); color: #fff; padding: 16px 32px; border-radius: 14px; font-weight: 800; font-size: 16px; text-align: center; box-shadow: 0 10px 26px rgba(59,130,246,.35); }
+        .root small { display: block; font-weight: 500; opacity: .85; font-size: 12px; margin-top: 3px; }
+        .stem { width: 2px; height: 26px; background: var(--border-color); }
+        .depts { display: flex; gap: 18px; align-items: flex-start; position: relative; padding-top: 26px; }
+        .depts::before { content: ""; position: absolute; top: 0; left: 8%; right: 8%; height: 2px; background: var(--border-color); }
+        .dept { width: 220px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 14px; padding: 14px; position: relative; flex: none; }
+        .dept::before { content: ""; position: absolute; top: -26px; left: 50%; width: 2px; height: 26px; background: var(--border-color); }
+        .dept h3 { font-size: 14px; margin-bottom: 4px; } .dept .cnt { font-size: 11px; color: var(--text-sub); margin-bottom: 10px; }
+        .mem { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 9px; text-decoration: none; color: var(--text-color); font-size: 12px; }
+        .mem:hover { background: var(--table-hover); } .mem small { display: block; color: var(--text-sub); font-size: 10.5px; }
+        .mem.head { background: rgba(59,130,246,.15); border: 1px solid rgba(59,130,246,.35); margin-bottom: 6px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header><div><h1>Tashkiliy tuzilma</h1><p>Bo'limlar va jamoalar daraxti</p></div><button class="theme-toggle-btn" onclick="toggleTheme()">🌙 / ☀️ Rejim</button></header>
+    <nav id="mainNav"></nav>
+    <section><div class="tree" id="tree"></div></section>
+</div>
+<script src="common.js"></script>
+<script>
+    const emps = getEmployees().filter(e => e.status !== 'Ishdan ketgan');
+    const groups = {};
+    emps.forEach(e => (groups[e.dept] = groups[e.dept] || []).push(e));
+    const mem = (e, head) => `<a class="mem ${head ? 'head' : ''}" href="profil.html?id=${e.id}">${avatarHtml(e, 30)}<span><strong>${escapeHtml(e.name)}</strong><small>${escapeHtml(e.pos)}${head ? ' · Rahbar' : ''}</small></span></a>`;
+    document.getElementById('tree').innerHTML = `
+        <div class="root">«IT-Texnologiyalar» MChJ<small>${emps.length} nafar xodim · ${Object.keys(groups).length} ta bo'lim</small></div>
+        <div class="stem"></div>
+        <div class="depts">${Object.entries(groups).map(([d, list]) => {
+            list.sort((a, b) => b.salary - a.salary);
+            return `<div class="dept"><h3>${escapeHtml(d)}</h3><div class="cnt">${list.length} nafar</div>${mem(list[0], true)}${list.slice(1).map(e => mem(e)).join('')}</div>`;
+        }).join('')}</div>`;
+</script>
+</body>
+</html>

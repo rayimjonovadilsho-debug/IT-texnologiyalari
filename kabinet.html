@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT-HR — Kabinet</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .hero { background: linear-gradient(135deg,#1e3a8a,#3b82f6 60%,#8b5cf6); border-radius: 18px; padding: 24px 28px; color: #fff; margin-bottom: 20px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; box-shadow: 0 14px 34px rgba(59,130,246,.3); }
+        .hero h2 { font-size: 22px; } .hero p { opacity: .85; font-size: 14px; margin-top: 4px; }
+        .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; margin-bottom: 20px; }
+        @media (max-width: 500px) { .grid2 { grid-template-columns: 1fr; } }
+        .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+        .chip { padding: 6px 9px; border-radius: 8px; font-size: 11px; font-weight: 600; color: #fff; }
+        .hint { font-size: 12px; color: var(--accent-blue); margin-top: 6px; font-weight: 600; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header><div><h1>Shaxsiy kabinet</h1><p>Davomat, ta'til va so'rovlar</p></div><button class="theme-toggle-btn" onclick="toggleTheme()">🌙 / ☀️ Rejim</button></header>
+    <nav id="mainNav"></nav>
+    <div id="page"></div>
+</div>
+<script src="common.js"></script>
+<script>
+    const $ = id => document.getElementById(id);
+    const RQ_KEY = 'it_leave_requests';
+    const getReqs = () => getJSON(RQ_KEY, []), saveReqs = l => setJSON(RQ_KEY, l);
+    const BADGE = { 'Kutilmoqda': 'badge-warning', 'Tasdiqlandi': 'badge-success', 'Rad etildi': 'badge-danger' };
+    const COL = { keldi: '#10b981', kechikdi: '#f59e0b', sababli: '#3b82f6', kelmadi: '#ef4444' };
+    const user = currentUser();
+    const empName = id => (getEmployees().find(e => e.id === id) || { name: id }).name;
+    const overlaps = (empId, from, to) =>
+        getLeaves().some(l => l.empId === empId && !(to < l.from || from > l.to)) ||
+        getReqs().some(r => r.empId === empId && r.status === 'Kutilmoqda' && !(to < r.from || from > r.to));
+
+    /* ================= XODIM ================= */
+    function employeeView() {
+        const e = getEmployees().find(x => x.id === user.empId);
+        if (!e) { $('page').innerHTML = '<section class="empty">Xodim ma\'lumoti topilmadi</section>'; return; }
+        syncLeaveStatuses();
+        const att = getJSON(ATT_KEY, { days: {}, perf: {} });
+        const days = Object.keys(att.days).sort().slice(-30);
+        let t = 0, s = 0;
+        days.forEach(d => { const v = (att.days[d] || {})[e.id]; if (v) { t++; s += v === 'keldi' || v === 'sababli' ? 1 : v === 'kechikdi' ? .5 : 0; } });
+        const pct = t ? Math.round(s / t * 100) : 0;
+        const left = Math.max(0, ANNUAL_LEAVE_DAYS - usedAnnualLeave(e.id));
+        const mine = getReqs().filter(r => r.empId === e.id).sort((a, b) => b.id - a.id);
+        const myLeaves = getLeaves().filter(l => l.empId === e.id).sort((a, b) => b.from.localeCompare(a.from));
+
+        $('page').innerHTML = `
+        <div class="hero">${avatarHtml(e, 72)}<div><h2>Salom, ${escapeHtml(e.name.split(' ')[0])}! 👋</h2><p>${escapeHtml(e.pos)} · ${escapeHtml(e.dept)}</p></div></div>
+        <div class="stats-grid">
+            <div class="stat-card" style="--c:#10b981"><div class="title">Davomat (30 kun)</div><div class="value">${pct}%</div></div>
+            <div class="stat-card" style="--c:#f59e0b"><div class="title">Ta'til qoldig'i</div><div class="value">${left} kun</div></div>
+            <div class="stat-card" style="--c:#3b82f6"><div class="title">Oklad</div><div class="value" style="font-size:18px">${formatMoney(e.salary)}</div></div>
+            <div class="stat-card" style="--c:#8b5cf6"><div class="title">Kutilayotgan so'rov</div><div class="value">${mine.filter(r => r.status === 'Kutilmoqda').length} ta</div></div>
+        </div>
+        <div class="grid2">
+            <section><h2 style="margin-bottom:14px">📝 Ta'til so'rash</h2>
+                <div class="form-group"><label>Ta'til turi</label><select id="rType"><option value="Yillik">Yillik (haq to'lanadigan)</option><option value="Kasallik">Kasallik</option><option value="Oilaviy">Oilaviy sabab</option><option value="O'z hisobidan">O'z hisobidan</option></select></div>
+                <div class="form-grid"><div class="form-group"><label>Boshlanish</label><input type="date" id="rFrom"></div><div class="form-group"><label>Tugash</label><input type="date" id="rTo"></div></div>
+                <div class="hint" id="rHint"></div>
+                <div class="form-group" style="margin-top:10px"><label>Sabab / izoh</label><input id="rNote" placeholder="Masalan: Yozgi dam olish"></div>
+                <button class="btn btn-primary" onclick="sendRequest()">📨 So'rov yuborish</button></section>
+            <section><h2 style="margin-bottom:14px">📅 Oxirgi kunlar davomati</h2>
+                <div class="chips">${days.slice(-14).map(d => { const v = (att.days[d] || {})[e.id]; return `<span class="chip" style="background:${COL[v] || '#64748b'}" title="${v || 'belgilanmagan'}">${d.slice(5)}</span>`; }).join('') || '<span class="sub-text">Ma\'lumot yo\'q</span>'}</div>
+                <div class="sub-text" style="margin-top:12px">Yashil — keldi · sariq — kechikdi · ko'k — sababli · qizil — kelmadi</div></section>
+        </div>
+        <section><h2 style="margin-bottom:12px">📨 Mening so'rovlarim</h2><div class="table-responsive"><table>
+            <thead><tr><th>Tur</th><th>Sana</th><th>Kun</th><th>Holat</th><th>Javob</th><th></th></tr></thead><tbody>
+            ${mine.map(r => `<tr><td>${escapeHtml(r.type)}</td><td>${r.from} — ${r.to}</td><td>${daysBetween(r.from, r.to)}</td><td><span class="badge ${BADGE[r.status]}">${r.status}</span></td><td>${escapeHtml(r.reply || '')}</td><td>${r.status === 'Kutilmoqda' ? `<button class="btn btn-sm btn-danger" onclick="cancelReq(${r.id})">Bekor</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">Hali so\'rov yuborilmagan</td></tr>'}
+            </tbody></table></div></section>
+        <section><h2 style="margin-bottom:12px">🏖️ Mening ta'tillarim</h2><div class="table-responsive"><table>
+            <thead><tr><th>Tur</th><th>Sana</th><th>Kun</th><th>Holat</th></tr></thead><tbody>
+            ${myLeaves.map(l => `<tr><td>${escapeHtml(l.type)}</td><td>${l.from} — ${l.to}</td><td>${daysBetween(l.from, l.to)}</td><td>${leaveState(l)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Ta\'til yo\'q</td></tr>'}
+            </tbody></table></div></section>`;
+
+        $('rFrom').value = dateOffset(7); $('rTo').value = dateOffset(13);
+        const hint = () => { const f = $('rFrom').value, to = $('rTo').value; $('rHint').textContent = f && to && to >= f ? `Jami: ${daysBetween(f, to)} kun · Yillik qoldiq: ${left} kun` : "⚠️ Sanalar noto'g'ri"; };
+        ['rFrom', 'rTo'].forEach(id => $(id).addEventListener('change', hint)); hint();
+    }
+
+    function sendRequest() {
+        const empId = user.empId, type = $('rType').value, from = $('rFrom').value, to = $('rTo').value, note = $('rNote').value.trim();
+        if (!from || !to || to < from) return showToast("Sanalarni to'g'ri kiriting", 'error');
+        if (from < todayStr()) return showToast("O'tgan sanaga so'rov yuborib bo'lmaydi", 'error');
+        if (overlaps(empId, from, to)) return showToast("Bu sanalarda ta'til yoki so'rov bor", 'error');
+        const left = ANNUAL_LEAVE_DAYS - usedAnnualLeave(empId, Number(from.slice(0, 4)));
+        if (type === 'Yillik' && daysBetween(from, to) > left) return showToast(`Yillik limit yetmaydi: ${left} kun qolgan`, 'error');
+        const list = getReqs();
+        list.push({ id: list.reduce((m, r) => Math.max(m, r.id), 0) + 1, empId, type, from, to, note, status: 'Kutilmoqda', created: todayStr(), reply: '' });
+        saveReqs(list);
+        logHistory("Ta'til so'rovi yuborildi", `${user.name}: ${type}, ${from} — ${to}`);
+        showToast("✅ So'rov yuborildi"); employeeView();
+    }
+
+    function cancelReq(id) {
+        if (!confirm("So'rovni bekor qilasizmi?")) return;
+        saveReqs(getReqs().filter(r => r.id !== id)); employeeView();
+    }
+
+    /* ================= ADMIN / HR ================= */
+    function adminView() {
+        const all = getReqs().sort((a, b) => b.id - a.id), pending = all.filter(r => r.status === 'Kutilmoqda'), done = all.filter(r => r.status !== 'Kutilmoqda');
+        const can = isAdmin();
+        $('page').innerHTML = `
+        <div class="stats-grid">
+            <div class="stat-card" style="--c:#f59e0b"><div class="title">Kutilayotgan</div><div class="value">${pending.length} ta</div></div>
+            <div class="stat-card" style="--c:#10b981"><div class="title">Tasdiqlangan</div><div class="value">${done.filter(r => r.status === 'Tasdiqlandi').length} ta</div></div>
+            <div class="stat-card" style="--c:#ef4444"><div class="title">Rad etilgan</div><div class="value">${done.filter(r => r.status === 'Rad etildi').length} ta</div></div>
+        </div>
+        <section><h2 style="margin-bottom:12px">📥 Kelgan so'rovlar</h2><div class="table-responsive"><table>
+            <thead><tr><th>Xodim</th><th>Tur</th><th>Sana</th><th>Kun</th><th>Izoh</th><th>Amal</th></tr></thead><tbody>
+            ${pending.map(r => `<tr><td><strong>${escapeHtml(empName(r.empId))}</strong></td><td>${escapeHtml(r.type)}</td><td>${r.from} — ${r.to}</td><td>${daysBetween(r.from, r.to)}</td><td>${escapeHtml(r.note || '')}</td>
+                <td>${can ? `<button class="btn btn-sm btn-primary" onclick="approve(${r.id})">✅ Tasdiqlash</button> <button class="btn btn-sm btn-danger" onclick="reject(${r.id})">✕ Rad</button>` : '<span class="sub-text">Faqat admin</span>'}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">🎉 Kutilayotgan so\'rov yo\'q</td></tr>'}
+            </tbody></table></div></section>
+        <section><h2 style="margin-bottom:12px">🗂️ Ko'rib chiqilganlar</h2><div class="table-responsive"><table>
+            <thead><tr><th>Xodim</th><th>Tur</th><th>Sana</th><th>Holat</th><th>Javob</th></tr></thead><tbody>
+            ${done.map(r => `<tr><td>${escapeHtml(empName(r.empId))}</td><td>${escapeHtml(r.type)}</td><td>${r.from} — ${r.to}</td><td><span class="badge ${BADGE[r.status]}">${r.status}</span></td><td>${escapeHtml(r.reply || '')}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Hali yo\'q</td></tr>'}
+            </tbody></table></div></section>`;
+    }
+
+    function setStatus(id, status, reply) {
+        const list = getReqs(), r = list.find(x => x.id === id);
+        r.status = status; r.reply = reply || ''; saveReqs(list); return r;
+    }
+
+    function approve(id) {
+        const r = getReqs().find(x => x.id === id);
+        if (getLeaves().some(l => l.empId === r.empId && !(r.to < l.from || r.from > l.to))) return showToast("Bu sanalarda ta'til allaqachon bor", 'error');
+        if (r.type === 'Yillik' && daysBetween(r.from, r.to) > ANNUAL_LEAVE_DAYS - usedAnnualLeave(r.empId, Number(r.from.slice(0, 4)))) return showToast('Yillik limit yetmaydi', 'error');
+        const leaves = getLeaves();
+        leaves.push({ id: leaves.reduce((m, l) => Math.max(m, l.id), 0) + 1, empId: r.empId, type: r.type, from: r.from, to: r.to, note: r.note || "So'rov asosida" });
+        saveLeaves(leaves); syncLeaveStatuses();
+        setStatus(id, 'Tasdiqlandi', 'Tasdiqlandi');
+        logHistory("Ta'til tasdiqlandi", `${empName(r.empId)}: ${r.from} — ${r.to}`);
+        showToast("✅ Ta'til tasdiqlandi"); adminView();
+    }
+
+    function reject(id) {
+        const why = prompt("Rad etish sababi (xodim ko'radi):", '');
+        if (why === null) return;
+        const r = setStatus(id, 'Rad etildi', why || 'Rad etildi');
+        logHistory("Ta'til rad etildi", `${empName(r.empId)}: ${r.from} — ${r.to}`);
+        showToast("So'rov rad etildi", 'warning'); adminView();
+    }
+
+    if (user && user.role === 'employee') employeeView(); else adminView();
+</script>
+</body>
+</html>

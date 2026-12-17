@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT-Texnologiyalar — Loyihalar</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .p-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 18px; }
+        @media (max-width: 500px) { .p-grid { grid-template-columns: 1fr; } }
+        .p-card { background: var(--bg-inner); border: 1px solid var(--border-color); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+        .p-card:hover { border-color: var(--accent-blue); }
+        .p-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+        .p-top h3 { font-size: 16px; }
+        .p-desc { font-size: 13px; color: var(--text-sub); }
+        .p-row { display: flex; justify-content: space-between; font-size: 13px; gap: 10px; }
+        .p-row span:first-child { color: var(--text-sub); }
+        .team { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding-top: 6px; border-top: 1px dashed var(--border-color); }
+        .p-actions { display: flex; gap: 8px; justify-content: flex-end; }
+        .team-list { max-height: 200px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 8px; padding: 6px; background: var(--bg-inner); }
+        .team-list label { display: flex; align-items: center; gap: 8px; padding: 6px; font-size: 13px; color: var(--text-color); cursor: pointer; border-radius: 6px; }
+        .team-list label:hover { background: var(--table-hover); }
+        .team-list input { width: auto !important; }
+        .team-list small { color: var(--text-sub); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <div>
+            <h1>«IT-Texnologiyalar» MChJ</h1>
+            <p>Loyihalar, muddatlar va jamoalar</p>
+        </div>
+        <button class="theme-toggle-btn" onclick="toggleTheme()">🌙 / ☀️ Rejim</button>
+    </header>
+
+    <nav id="mainNav"></nav>
+
+    <div class="stats-grid">
+        <div class="stat-card" style="--c:#3b82f6"><div class="title">💼 Jami loyihalar</div><div class="value" id="sTotal">0</div></div>
+        <div class="stat-card" style="--c:#f59e0b"><div class="title">⚙️ Jarayonda</div><div class="value" id="sActive">0</div></div>
+        <div class="stat-card" style="--c:#10b981"><div class="title">✅ Yakunlangan</div><div class="value" id="sDone">0</div></div>
+        <div class="stat-card" style="--c:#ef4444"><div class="title">⚠️ Muddati o'tgan</div><div class="value" id="sLate">0</div></div>
+        <div class="stat-card" style="--c:#8b5cf6"><div class="title">💰 Umumiy byudjet</div><div class="value" id="sBudget" style="font-size:18px">0</div></div>
+    </div>
+
+    <section>
+        <div class="section-header">
+            <h2>Loyihalar ro'yxati</h2>
+            <div class="controls">
+                <input type="text" id="search" placeholder="Loyiha yoki mijoz...">
+                <select id="statusFilter">
+                    <option value="all">Barcha holatlar</option>
+                    <option value="Rejalashtirilgan">Rejalashtirilgan</option>
+                    <option value="Jarayonda">Jarayonda</option>
+                    <option value="Yakunlangan">Yakunlangan</option>
+                    <option value="To'xtatilgan">To'xtatilgan</option>
+                </select>
+                <select id="sortBy">
+                    <option value="deadline">Muddat bo'yicha</option>
+                    <option value="progress">Bajarilish bo'yicha</option>
+                    <option value="budget">Byudjet bo'yicha</option>
+                </select>
+                <button class="btn btn-primary admin-only" onclick="openModal(null)">➕ Yangi loyiha</button>
+            </div>
+        </div>
+        <div class="p-grid" id="grid"></div>
+    </section>
+
+    <section>
+        <h2>🙋 Loyihaga biriktirilmagan xodimlar</h2>
+        <p class="sub-text" style="margin-bottom:12px">Loyihalar ro'yxatida yo'q loyihaga yozilgan yoki umuman biriktirilmagan xodimlar</p>
+        <div class="table-responsive">
+            <table>
+                <thead><tr><th>Xodim</th><th>Bo'lim</th><th>Lavozim</th><th>Hozirgi yozuv</th></tr></thead>
+                <tbody id="freeBody"></tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<!-- Loyiha oynasi -->
+<div class="modal-overlay" id="pModal">
+    <div class="modal">
+        <h3 id="pTitle">Yangi loyiha</h3>
+        <div class="form-group"><label>Loyiha nomi *</label><input id="pName"></div>
+        <div class="form-grid">
+            <div class="form-group"><label>Mijoz</label><input id="pClient"></div>
+            <div class="form-group"><label>Topshirish muddati</label><input type="date" id="pDeadline"></div>
+            <div class="form-group"><label>Holat</label>
+                <select id="pStatus">
+                    <option value="Rejalashtirilgan">Rejalashtirilgan</option>
+                    <option value="Jarayonda">Jarayonda</option>
+                    <option value="Yakunlangan">Yakunlangan</option>
+                    <option value="To'xtatilgan">To'xtatilgan</option>
+                </select>
+            </div>
+            <div class="form-group"><label>Byudjet (so'm)</label><input type="number" id="pBudget" min="0"></div>
+        </div>
+        <div class="form-group"><label>Bajarilish: <strong id="pProgressVal">0%</strong></label><input type="range" id="pProgress" min="0" max="100" step="5" style="padding:0"></div>
+        <div class="form-group"><label>Tavsif</label><textarea id="pDesc" rows="2"></textarea></div>
+        <div class="form-group"><label>Jamoa (belgilang)</label><div class="team-list" id="pTeam"></div></div>
+        <div class="modal-btns">
+            <button class="btn" onclick="closeModal()">Bekor qilish</button>
+            <button class="btn btn-primary" onclick="saveProject()">Saqlash</button>
+        </div>
+    </div>
+</div>
+
+<script src="common.js"></script>
+<script>
+    const $ = id => document.getElementById(id);
+    let projects = getProjects();
+    let editIndex = null;
+    const STATUS_BADGE = { 'Rejalashtirilgan': 'badge-info', 'Jarayonda': 'badge-warning', 'Yakunlangan': 'badge-success', "To'xtatilgan": 'badge-danger' };
+
+    function daysLeft(d) { return Math.ceil((new Date(d) - new Date(todayStr())) / 86400000); }
+
+    function deadlineText(p) {
+        if (p.status === 'Yakunlangan') return '<span style="color:#10b981">✅ Yakunlangan</span>';
+        const d = daysLeft(p.deadline);
+        if (d < 0) return `<span style="color:#ef4444">⚠️ ${-d} kun kechikdi</span>`;
+        if (d <= 14) return `<span style="color:#f59e0b">⏳ ${d} kun qoldi</span>`;
+        return `<span>📅 ${d} kun qoldi</span>`;
+    }
+
+    function progressColor(v) { return v >= 80 ? '#10b981' : v >= 50 ? '#3b82f6' : v >= 25 ? '#f59e0b' : '#ef4444'; }
+
+    function render() {
+        const emps = getEmployees();
+        const q = $('search').value.toLowerCase();
+        const st = $('statusFilter').value;
+        const sort = $('sortBy').value;
+
+        let list = projects.map((p, i) => ({ ...p, _i: i }))
+            .filter(p => (p.name + ' ' + (p.client || '')).toLowerCase().includes(q) && (st === 'all' || p.status === st));
+        list.sort((a, b) => sort === 'deadline' ? a.deadline.localeCompare(b.deadline) : (b[sort] || 0) - (a[sort] || 0));
+
+        $('grid').innerHTML = list.length ? list.map(p => {
+            const team = emps.filter(e => e.project === p.name);
+            const teamCost = team.reduce((s, e) => s + Number(e.salary || 0), 0);
+            return `
+            <div class="p-card">
+                <div class="p-top">
+                    <div><h3>${escapeHtml(p.name)}</h3><div class="sub-text">🏢 ${escapeHtml(p.client || '—')}</div></div>
+                    <span class="badge ${STATUS_BADGE[p.status] || 'badge-info'}">${escapeHtml(p.status)}</span>
+                </div>
+                ${p.desc ? `<p class="p-desc">${escapeHtml(p.desc)}</p>` : ''}
+                <div class="p-row"><span>Bajarilish</span><strong>${p.progress}%</strong></div>
+                <div class="bar"><div style="width:${p.progress}%;background:${progressColor(p.progress)}"></div></div>
+                <div class="p-row"><span>Muddat: ${escapeHtml(p.deadline)}</span>${deadlineText(p)}</div>
+                <div class="p-row"><span>Byudjet</span><strong>${formatMoney(p.budget)}</strong></div>
+                <div class="p-row"><span>Jamoa oylik xarajati</span><strong>${formatMoney(teamCost)}</strong></div>
+                <div class="team">
+                    ${team.map(e => `<span title="${escapeHtml(e.name)} — ${escapeHtml(e.pos)}">${avatarHtml(e, 30)}</span>`).join('') || '<span class="sub-text">Jamoa biriktirilmagan</span>'}
+                    <span class="sub-text" style="margin-left:6px">${team.length} nafar</span>
+                </div>
+                <div class="p-actions admin-only">
+                    <button class="btn btn-sm" onclick="openModal(${p._i})">✏️ Tahrirlash</button>
+                    <button class="btn btn-sm btn-danger" onclick="removeProject(${p._i})">🗑️ O'chirish</button>
+                </div>
+            </div>`;
+        }).join('') : '<div class="empty">Loyiha topilmadi</div>';
+
+        $('sTotal').textContent = projects.length;
+        $('sActive').textContent = projects.filter(p => p.status === 'Jarayonda').length;
+        $('sDone').textContent = projects.filter(p => p.status === 'Yakunlangan').length;
+        $('sLate').textContent = projects.filter(p => p.status !== 'Yakunlangan' && daysLeft(p.deadline) < 0).length;
+        $('sBudget').textContent = formatMoney(projects.reduce((s, p) => s + Number(p.budget || 0), 0));
+
+        const free = emps.filter(e => e.status !== 'Ishdan ketgan' && !projects.some(p => p.name === e.project));
+        $('freeBody').innerHTML = free.length ? free.map(e => `
+            <tr>
+                <td><span style="display:inline-flex;align-items:center;gap:8px">${avatarHtml(e, 28)}<strong>${escapeHtml(e.name)}</strong></span></td>
+                <td>${escapeHtml(e.dept)}</td><td>${escapeHtml(e.pos)}</td>
+                <td><span class="badge badge-warning">${escapeHtml(e.project || '—')}</span></td>
+            </tr>`).join('') : '<tr><td colspan="4" class="empty">Hamma xodim loyihaga biriktirilgan 🎉</td></tr>';
+    }
+
+    function openModal(index) {
+        if (!requireAdmin()) return;
+        editIndex = index;
+        const p = index !== null ? projects[index] : { name: '', client: '', deadline: dateOffset(90), progress: 0, status: 'Rejalashtirilgan', budget: '', desc: '' };
+        $('pTitle').textContent = index !== null ? '✏️ Loyihani tahrirlash' : '➕ Yangi loyiha';
+        $('pName').value = p.name;
+        $('pClient').value = p.client || '';
+        $('pDeadline').value = p.deadline;
+        $('pStatus').value = p.status;
+        $('pBudget').value = p.budget;
+        $('pProgress').value = p.progress;
+        $('pProgressVal').textContent = p.progress + '%';
+        $('pDesc').value = p.desc || '';
+        $('pTeam').innerHTML = getEmployees().filter(e => e.status !== 'Ishdan ketgan').map(e => `
+            <label><input type="checkbox" value="${e.id}" ${p.name && e.project === p.name ? 'checked' : ''}>
+            ${avatarHtml(e, 24)} ${escapeHtml(e.name)} <small>— ${escapeHtml(e.pos)} (hozir: ${escapeHtml(e.project || '—')})</small></label>`).join('');
+        $('pModal').style.display = 'flex';
+    }
+
+    function closeModal() { $('pModal').style.display = 'none'; }
+
+    function saveProject() {
+        if (!requireAdmin()) return;
+        const name = $('pName').value.trim();
+        if (!name) return showToast('Loyiha nomini kiriting', 'error');
+        if (projects.some((p, i) => p.name.toLowerCase() === name.toLowerCase() && i !== editIndex)) return showToast('Bunday nomli loyiha bor', 'error');
+
+        const data = {
+            name,
+            client: $('pClient').value.trim(),
+            deadline: $('pDeadline').value || todayStr(),
+            progress: Number($('pProgress').value),
+            status: $('pStatus').value,
+            budget: Number($('pBudget').value) || 0,
+            desc: $('pDesc').value.trim()
+        };
+        if (data.progress >= 100) data.status = 'Yakunlangan';
+        if (data.status === 'Yakunlangan') data.progress = 100;
+
+        // Jamoani yangilash
+        const oldName = editIndex !== null ? projects[editIndex].name : null;
+        const checked = [...document.querySelectorAll('#pTeam input:checked')].map(c => c.value);
+        const emps = getEmployees();
+        emps.forEach(e => {
+            if (checked.includes(e.id)) e.project = name;
+            else if (e.project === oldName || e.project === name) e.project = 'Biriktirilmagan';
+        });
+        saveEmployees(emps);
+
+        if (editIndex !== null) {
+            projects[editIndex] = data;
+            logHistory('Loyiha tahrirlandi', `${name}: ${data.progress}%, ${data.status}, jamoa ${checked.length} nafar`);
+        } else {
+            projects.push(data);
+            logHistory("Loyiha qo'shildi", `${name} (${data.client || 'mijozsiz'})`);
+        }
+        saveProjects(projects);
+        closeModal();
+        render();
+        showToast('✅ Loyiha saqlandi');
+    }
+
+    function removeProject(index) {
+        if (!requireAdmin()) return;
+        const p = projects[index];
+        if (!confirm(`"${p.name}" loyihasini o'chirasizmi? Jamoa "Biriktirilmagan" bo'lib qoladi.`)) return;
+        const emps = getEmployees();
+        emps.forEach(e => { if (e.project === p.name) e.project = 'Biriktirilmagan'; });
+        saveEmployees(emps);
+        projects.splice(index, 1);
+        saveProjects(projects);
+        logHistory("Loyiha o'chirildi", p.name);
+        render();
+        showToast("🗑️ Loyiha o'chirildi", 'warning');
+    }
+
+    $('pProgress').addEventListener('input', e => $('pProgressVal').textContent = e.target.value + '%');
+    $('search').addEventListener('input', render);
+    $('statusFilter').addEventListener('change', render);
+    $('sortBy').addEventListener('change', render);
+    $('pModal').addEventListener('click', e => { if (e.target.id === 'pModal') closeModal(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+    render();
+</script>
+</body>
+</html>

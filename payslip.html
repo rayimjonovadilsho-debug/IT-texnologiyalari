@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT-HR — Maosh varaqasi</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .slip { max-width: 680px; margin: 0 auto; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 18px; overflow: hidden; }
+        .slip-h { background: linear-gradient(135deg,#1e3a8a,#3b82f6); color: #fff; padding: 24px 28px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+        .slip-h h2 { font-size: 20px; } .slip-h p { opacity: .85; font-size: 13px; margin-top: 4px; }
+        .slip-b { padding: 24px 28px; }
+        .who { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+        .ln { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px dashed var(--border-color); font-size: 14px; gap: 10px; }
+        .ln small { display: block; color: var(--text-sub); font-size: 12px; }
+        .ln.plus b { color: #10b981; } .ln.minus b { color: #ef4444; }
+        .total { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; padding: 18px 20px; border-radius: 14px; background: rgba(16,185,129,.12); border: 1px solid rgba(16,185,129,.35); }
+        .total b { font-size: 24px; color: #10b981; }
+        .foot { text-align: center; color: var(--text-sub); font-size: 11px; margin-top: 16px; }
+        @media print { header, nav, .controls, .no-print { display: none !important; } body { padding: 0 !important; background: #fff !important; } .slip { border: 1px solid #ccc; color: #000; background: #fff; } .ln, .ln small, .foot { color: #000 !important; } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header><div><h1>Maosh varaqasi</h1><p>Xodim uchun oylik hisob-kitob cheki</p></div><button class="theme-toggle-btn" onclick="toggleTheme()">🌙 / ☀️ Rejim</button></header>
+    <nav id="mainNav"></nav>
+    <section class="no-print"><div class="controls">
+        <select id="emp"></select><input type="month" id="month">
+        <button class="btn btn-primary" onclick="window.print()">🖨️ Chop etish / PDF</button>
+    </div></section>
+    <div class="slip" id="slip"></div>
+</div>
+<script src="common.js"></script>
+<script>
+    const $ = id => document.getElementById(id);
+    const HOLIDAYS = ['01-01', '03-08', '03-21', '05-09', '09-01', '10-01', '12-08'], EXTRA_HOLIDAYS = [];
+    const emps = getEmployees().filter(e => e.status !== 'Ishdan ketgan');
+    $('emp').innerHTML = emps.map(e => `<option value="${e.id}">${escapeHtml(e.name)}</option>`).join('');
+    $('emp').value = new URLSearchParams(location.search).get('id') || (emps[0] || {}).id;
+    $('month').value = todayStr().slice(0, 7);
+
+    function workDates(ym) {
+        const [y, m] = ym.split('-').map(Number), out = [];
+        for (let d = 1; d <= new Date(y, m, 0).getDate(); d++) {
+            const dt = new Date(y, m - 1, d), ds = toDateStr(dt), w = dt.getDay();
+            if (w && w !== 6 && !HOLIDAYS.includes(ds.slice(5)) && !EXTRA_HOLIDAYS.includes(ds)) out.push(ds);
+        }
+        return out;
+    }
+
+    function render() {
+        const e = emps.find(x => x.id === $('emp').value); if (!e) return;
+        const month = $('month').value, att = getJSON(ATT_KEY, { days: {}, perf: {} }), leaves = getLeaves().filter(l => l.empId === e.id);
+        const bonuses = (getJSON(PAYROLL_KEY, {})[month]) || {}, dates = workDates(month), wd = dates.length || 1;
+        let paid = 0, late = 0, absent = 0, annual = 0, sick = 0, unpaid = 0;
+        dates.forEach(ds => {
+            if (e.hired && ds < e.hired) return;
+            const lv = leaves.find(l => ds >= l.from && ds <= l.to);
+            if (lv) { if (lv.type === 'Kasallik') { sick++; paid += .8; } else if (lv.type === "O'z hisobidan" || lv.type === 'Oilaviy') unpaid++; else { annual++; paid++; } return; }
+            const v = (att.days[ds] || {})[e.id];
+            if (v === 'kelmadi') absent++; else { paid++; if (v === 'kechikdi') late++; }
+        });
+        const salary = Number(e.salary) || 0, ratio = paid / wd, perf = (att.perf || {})[e.id] ?? 80;
+        const pct = bonuses[e.id] ?? (perf >= 95 ? 10 : perf >= 90 ? 5 : 0);
+        const base = Math.round(salary * ratio), bonus = Math.round(salary * ratio * pct / 100), pen = Math.round(salary / wd * .1 * late);
+        const gross = Math.max(0, base + bonus - pen), tax = Math.round(gross * TAX_RATE), gift = giftFor(e.id, month), net = gross - tax + gift;
+        const ln = (t, s, v, c) => `<div class="ln ${c || ''}"><span>${t}${s ? `<small>${s}</small>` : ''}</span><b>${v}</b></div>`;
+
+        $('slip').innerHTML = `
+        <div class="slip-h"><div><h2>«IT-Texnologiyalar» MChJ</h2><p>Maosh varaqasi — ${month}</p></div><div style="text-align:right"><p>Varaqa №</p><h2>${e.id.slice(-3)}-${month.replace('-', '')}</h2></div></div>
+        <div class="slip-b">
+            <div class="who">${avatarHtml(e, 52)}<div><strong style="font-size:17px">${escapeHtml(e.name)}</strong><div class="sub-text">${escapeHtml(e.pos)} · ${escapeHtml(e.dept)}</div></div></div>
+            ${ln('Oklad', `${wd} ish kuni, to'langan: ${Math.round(paid * 10) / 10}`, formatMoney(salary))}
+            ${ln('Asosiy hisoblangan', `To'lov ulushi ${Math.round(ratio * 100)}%`, formatMoney(base))}
+            ${annual || sick || unpaid ? ln("Ta'tillar", `Yillik: ${annual}k · Kasallik: ${sick}k · Haqsiz: ${unpaid}k`, '') : ''}
+            ${absent ? ln('Kelmagan kunlar', absent + ' kun to\'lanmaydi', '', 'minus') : ''}
+            ${ln('Bonus', `Samaradorlik ${perf}% → ${pct}%`, '+' + formatMoney(bonus), 'plus')}
+            ${late ? ln('Kechikish jarimasi', late + ' marta', '−' + formatMoney(pen), 'minus') : ''}
+            ${ln('Jami hisoblangan', '', formatMoney(gross))}
+            ${ln('Daromad solig\'i (12%)', '', '−' + formatMoney(tax), 'minus')}
+            ${gift ? ln("🎁 Tug'ilgan kun sovg'asi", 'Soliqsiz', '+' + formatMoney(gift), 'plus') : ''}
+            <div class="total"><span>💳 Qo'lga beriladi</span><b>${formatMoney(net)}</b></div>
+            <div class="foot">Hujjat tizim tomonidan avtomatik shakllantirildi · ${todayStr()}</div>
+        </div>`;
+    }
+    $('emp').addEventListener('change', render); $('month').addEventListener('change', render);
+    render();
+</script>
+</body>
+</html>

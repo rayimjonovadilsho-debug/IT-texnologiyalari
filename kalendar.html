@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT-HR — Ta'til kalendari</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+        .wd { text-align: center; font-size: 12px; color: var(--text-sub); font-weight: 700; padding: 6px 0; }
+        .day { min-height: 98px; background: var(--bg-inner); border: 1px solid var(--border-color); border-radius: 10px; padding: 6px; font-size: 11px; overflow: hidden; }
+        .day.off { opacity: .55; } .day.today { border-color: var(--accent-blue); box-shadow: 0 0 0 2px rgba(59,130,246,.35); }
+        .day.busy { background: rgba(239,68,68,.12); }
+        .day b { font-size: 12px; display: block; margin-bottom: 4px; }
+        .tag { display: block; color: #fff; border-radius: 5px; padding: 2px 5px; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-sub); margin-top: 14px; }
+        .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+        @media (max-width: 600px) { .day { min-height: 70px; padding: 3px; } .tag { font-size: 9px; padding: 1px 3px; } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header><div><h1>Ta'til kalendari</h1><p>Kim qachon ta'tilda ekani bir qarashda</p></div><button class="theme-toggle-btn" onclick="toggleTheme()">🌙 / ☀️ Rejim</button></header>
+    <nav id="mainNav"></nav>
+    <section>
+        <div class="section-header">
+            <h2 id="title"></h2>
+            <div class="controls"><button class="btn" onclick="go(-1)">‹ Oldingi</button><button class="btn" onclick="go(0)">Bugun</button><button class="btn" onclick="go(1)">Keyingi ›</button></div>
+        </div>
+        <div class="cal" id="cal"></div>
+        <div class="legend" id="legend"></div>
+    </section>
+</div>
+<script src="common.js"></script>
+<script>
+    syncLeaveStatuses();
+    const $ = id => document.getElementById(id);
+    const MONTHS = ['Yanvar','Fevral','Mart','Aprel','May','Iyun','Iyul','Avgust','Sentabr','Oktabr','Noyabr','Dekabr'];
+    const COL = { 'Yillik': '#3b82f6', 'Kasallik': '#ef4444', 'Oilaviy': '#8b5cf6', "O'z hisobidan": '#f59e0b' };
+    const emps = getEmployees(), leaves = getLeaves();
+    let cur = new Date(); cur.setDate(1);
+
+    function go(n) { if (n === 0) { cur = new Date(); cur.setDate(1); } else cur.setMonth(cur.getMonth() + n); render(); }
+
+    function render() {
+        const y = cur.getFullYear(), m = cur.getMonth();
+        $('title').textContent = `📆 ${MONTHS[m]} ${y}`;
+        const offset = (new Date(y, m, 1).getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate();
+        let html = ['Du','Se','Chor','Pay','Ju','Sha','Yak'].map(w => `<div class="wd">${w}</div>`).join('') + '<div></div>'.repeat(offset);
+        for (let d = 1; d <= days; d++) {
+            const dt = new Date(y, m, d), ds = toDateStr(dt), w = dt.getDay();
+            const on = leaves.filter(l => ds >= l.from && ds <= l.to);
+            const tags = on.slice(0, 3).map(l => { const e = emps.find(x => x.id === l.empId); return `<span class="tag" style="background:${COL[l.type] || '#3b82f6'}" title="${escapeHtml(l.type)}">${escapeHtml(e ? e.name.split(' ')[0] : l.empId)}</span>`; }).join('');
+            html += `<div class="day ${w === 0 || w === 6 ? 'off' : ''} ${ds === todayStr() ? 'today' : ''} ${on.length >= 3 ? 'busy' : ''}"><b>${d}</b>${tags}${on.length > 3 ? `<span class="sub-text">+${on.length - 3} nafar</span>` : ''}</div>`;
+        }
+        $('cal').innerHTML = html;
+        $('legend').innerHTML = Object.entries(COL).map(([k, c]) => `<span><i style="background:${c}"></i>${k}</span>`).join('') + '<span>🟥 Fon: 3+ kishi ta\'tilda</span>';
+    }
+    render();
+</script>
+</body>
+</html>

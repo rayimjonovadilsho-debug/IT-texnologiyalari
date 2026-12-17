@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT-HR — Bosh sahifa</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .hero { background: linear-gradient(135deg,#1e3a8a,#3b82f6 60%,#8b5cf6); border-radius: 18px; padding: 26px 30px; color: #fff; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; box-shadow: 0 14px 34px rgba(59,130,246,.3); animation: uiUp .5s ease both; }
+        .hero h2 { font-size: 24px; } .hero p { opacity: .85; font-size: 14px; margin-top: 4px; }
+        .quick { display: flex; gap: 8px; flex-wrap: wrap; }
+        .quick a { background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.3); color: #fff; text-decoration: none; padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 600; }
+        .quick a:hover { background: rgba(255,255,255,.3); }
+        .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; margin-bottom: 20px; }
+        @media (max-width: 500px) { .grid2 { grid-template-columns: 1fr; } }
+        .dash-card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 16px; padding: 22px; }
+        .dash-card h3 { font-size: 16px; margin-bottom: 14px; }
+        .chart-box { position: relative; height: 240px; }
+        .row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border-color); font-size: 13px; }
+        .row:last-child { border-bottom: none; } .row .grow { flex: 1; } .row small { display: block; color: var(--text-sub); }
+        .empty-s { text-align: center; color: var(--text-sub); padding: 26px 10px; font-size: 13px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <div><h1>IT-HR boshqaruv paneli</h1><p>Korxonaning bugungi holati bir qarashda</p></div>
+        <button class="theme-toggle-btn" onclick="toggleTheme()">🌙 / ☀️ Rejim</button>
+    </header>
+    <nav id="mainNav"></nav>
+
+    <div class="hero">
+        <div><h2 id="hello">Xush kelibsiz!</h2><p id="today"></p></div>
+        <div class="quick">
+            <a href="davomat.html">Davomat belgilash</a>
+            <a href="tatil.html">Ta'til qo'shish</a>
+            <a href="maosh.html">Maosh vedomosti</a>
+        </div>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card" style="--c:#3b82f6"><div class="title">Jami xodimlar</div><div class="value" id="kEmp">0</div><div class="sub" id="kEmpS"></div></div>
+        <div class="stat-card" style="--c:#10b981"><div class="title">Bugun ishda</div><div class="value" id="kIn">0</div><div class="sub" id="kInS"></div></div>
+        <div class="stat-card" style="--c:#f59e0b"><div class="title">Ta'tilda</div><div class="value" id="kLeave">0</div><div class="sub" id="kLeaveS"></div></div>
+        <div class="stat-card" style="--c:#8b5cf6"><div class="title">Faol loyihalar</div><div class="value" id="kPrj">0</div><div class="sub" id="kPrjS"></div></div>
+        <div class="stat-card" style="--c:#ef4444"><div class="title">Oylik maosh fondi</div><div class="value" id="kSal" style="font-size:18px">0</div><div class="sub">Oklad bo'yicha</div></div>
+    </div>
+
+    <div class="grid2">
+        <div class="dash-card"><h3>📈 Oxirgi kunlar davomati (%)</h3><div class="chart-box"><canvas id="attChart"></canvas></div></div>
+        <div class="dash-card"><h3>🏢 Bo'limlar bo'yicha xodimlar</h3><div class="chart-box"><canvas id="deptChart"></canvas></div></div>
+    </div>
+
+    <div class="grid2">
+        <div class="dash-card"><h3>🧪 Sinov muddati tugayotganlar</h3><div id="trList"></div></div>
+        <div class="dash-card"><h3>🏖️ Hozir ta'tilda</h3><div id="lvList"></div></div>
+        <div class="dash-card"><h3>🎂 Yaqin tug'ilgan kunlar</h3><div id="bdList"></div></div>
+        <div class="dash-card"><h3>⏳ Muddati yaqin loyihalar</h3><div id="prList"></div></div>
+    </div>
+</div>
+
+<script src="common.js"></script>
+<script>
+    const $ = id => document.getElementById(id);
+    const emps = getEmployees().filter(e => e.status !== 'Ishdan ketgan');
+    const att = getJSON(ATT_KEY, { days: {}, perf: {} });
+    const leaves = getLeaves(), projects = getProjects();
+    const money = n => n >= 1e9 ? (n / 1e9).toFixed(1) + ' mlrd' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' mln' : String(n);
+    let charts = [];
+
+    function fill() {
+        const u = currentUser();
+        $('hello').textContent = 'Xush kelibsiz' + (u && (u.name || u.login) ? ', ' + (u.name || u.login) : '') + ' 👋';
+        $('today').textContent = new Date().toLocaleDateString('uz-UZ', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+        const marks = att.days[todayStr()] || {};
+        const vals = Object.values(marks);
+        const inOffice = vals.filter(v => v === 'keldi' || v === 'kechikdi').length;
+        const nowLv = leaves.filter(l => leaveState(l) === 'Davom etmoqda');
+        const active = projects.filter(p => p.status === 'Jarayonda');
+        const late = projects.filter(p => p.status !== 'Yakunlangan' && new Date(p.deadline) < new Date(todayStr())).length;
+
+        $('kEmp').textContent = emps.length + ' nafar';
+        const trialEnding = trialEndingList(emps, 7);
+        $('kEmpS').textContent = emps.filter(isOnTrial).length + ' nafari sinov muddatida' + (trialEnding.length ? ` (${trialEnding.length} tasi tugayapti)` : '');
+        $('kIn').textContent = vals.length ? inOffice + ' nafar' : '—';
+        $('kInS').textContent = vals.length ? vals.filter(v => v === 'kechikdi').length + ' nafari kechikkan' : 'Bugun davomat belgilanmagan';
+        $('kLeave').textContent = nowLv.length + ' nafar';
+        $('kLeaveS').textContent = nowLv.length ? '' : 'Hamma ish joyida';
+        $('kPrj').textContent = active.length + ' ta';
+        $('kPrjS').textContent = late ? late + ' tasining muddati o\'tgan' : 'Muddati o\'tgani yo\'q';
+        $('kSal').textContent = money(emps.reduce((s, e) => s + (Number(e.salary) || 0), 0)) + " so'm";
+
+        const row = (e, main, sub, right) => `<div class="row">${avatarHtml(e, 34)}<div class="grow"><strong>${escapeHtml(main)}</strong><small>${escapeHtml(sub)}</small></div>${right || ''}</div>`;
+        $('trList').innerHTML = trialEnding.map(e => row(e, e.name, `${e.pos} · ${e.trialEnd} gacha`,
+            `<span class="badge ${e.trialLeft <= 0 ? 'badge-danger' : 'badge-warning'}">${trialLeftText(e.trialLeft)}</span>` +
+            (isAdmin() && e.status === 'Sinov muddatida' ? ` <button class="btn btn-sm" style="background:#10b981;color:#fff" onclick="hireFromDash('${e.id}')">✅ Qabul</button>` : '')
+        )).join('') || '<div class="empty-s">7 kun ichida sinov muddati tugaydigan xodim yo\'q</div>';
+        $('lvList').innerHTML = nowLv.map(l => { const e = emps.find(x => x.id === l.empId); return e ? row(e, e.name, `${l.type}: ${l.from} — ${l.to}`, `<span class="badge badge-warning">${daysBetween(todayStr(), l.to)} kun qoldi</span>`) : ''; }).join('') || '<div class="empty-s">🌴 Hozir hech kim ta\'tilda emas</div>';
+        $('bdList').innerHTML = upcomingBirthdays(emps, 30).slice(0, 5).map(e => row(e, e.name, e.birthdate, `<span class="badge ${e.daysLeft === 0 ? 'badge-danger' : 'badge-info'}">${e.daysLeft === 0 ? 'Bugun 🎉' : e.daysLeft + ' kun'}</span>`)).join('') || '<div class="empty-s">30 kun ichida tug\'ilgan kun yo\'q</div>';
+        $('prList').innerHTML = projects.filter(p => p.status !== 'Yakunlangan').map(p => ({ p, d: Math.ceil((new Date(p.deadline) - new Date(todayStr())) / 86400000) })).sort((a, b) => a.d - b.d).slice(0, 4)
+            .map(({ p, d }) => `<div class="row"><div class="grow"><strong>${escapeHtml(p.name)}</strong><small>${escapeHtml(p.client || '—')} · ${p.progress}%</small><div class="bar" style="margin-top:6px"><div style="width:${p.progress}%;background:#3b82f6"></div></div></div><span class="badge ${d < 0 ? 'badge-danger' : d <= 14 ? 'badge-warning' : 'badge-info'}">${d < 0 ? -d + ' kun kechikdi' : d + ' kun'}</span></div>`).join('') || '<div class="empty-s">Faol loyiha yo\'q</div>';
+    }
+
+    function drawCharts() {
+        charts.forEach(c => c.destroy()); charts = [];
+        const cs = getComputedStyle(document.body), tc = cs.getPropertyValue('--text-sub').trim(), gc = cs.getPropertyValue('--border-color').trim();
+        Chart.defaults.color = tc; Chart.defaults.font.family = 'Inter';
+        const days = Object.keys(att.days).sort().slice(-14);
+        const pct = days.map(d => { const v = Object.values(att.days[d]); return v.length ? Math.round(v.filter(x => x !== 'kelmadi').length / v.length * 100) : 0; });
+        charts.push(new Chart($('attChart'), { type: 'line', data: { labels: days.map(d => d.slice(5)), datasets: [{ data: pct, borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,.18)', fill: true, tension: .4, pointRadius: 3 }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { min: 0, max: 100, grid: { color: gc } }, x: { grid: { display: false } } } } }));
+        const g = {}; emps.forEach(e => g[e.dept] = (g[e.dept] || 0) + 1);
+        charts.push(new Chart($('deptChart'), { type: 'doughnut', data: { labels: Object.keys(g), datasets: [{ data: Object.values(g), backgroundColor: ['#2563eb', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316'], borderWidth: 0 }] },
+            options: { responsive: true, maintainAspectRatio: false, cutout: '62%', plugins: { legend: { position: 'right' } } } }));
+    }
+
+    function hireFromDash(id) {
+        const e = emps.find(x => x.id === id);
+        if (!e || !confirm(`${e.name} doimiy ishga qabul qilinsinmi?`)) return;
+        confirmEmployee(id);
+        showToast(`✅ ${e.name} doimiy ishga qabul qilindi`);
+        setTimeout(() => location.reload(), 700);
+    }
+
+    window.onThemeChange = drawCharts;
+    syncLeaveStatuses();
+    fill();
+    drawCharts();
+</script>
+</body>
+</html>

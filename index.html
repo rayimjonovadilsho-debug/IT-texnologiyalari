@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT-Texnologiyalar — Boshqaruv Paneli</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-main: #0b0f19; --bg-card: #151c2c; --bg-inner: #1a233a;
+            --text-color: #f1f5f9; --text-sub: #94a3b8; --border-color: #26334d;
+            --accent-blue: #3b82f6; --accent-blue-hover: #2563eb; --table-hover: #1e293b;
+        }
+        .light-theme {
+            --bg-main: #f8fafc; --bg-card: #ffffff; --bg-inner: #f1f5f9;
+            --text-color: #0f172a; --text-sub: #64748b; --border-color: #e2e8f0;
+            --accent-blue: #2563eb; --accent-blue-hover: #1d4ed8; --table-hover: #f1f5f9;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; transition: all 0.25s ease; }
+        body { background-color: var(--bg-main); min-height: 100vh; color: var(--text-color); padding: 25px 20px; }
+        .container { max-width: 1320px; margin: 0 auto; }
+
+        header { background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%); color: #fff; padding: 20px 30px; border-radius: 16px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 10px 25px rgba(37,99,235,.2); margin-bottom: 20px; gap: 12px; }
+        header h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+        header p { font-size: 13px; opacity: 0.85; margin-top: 3px; }
+        .theme-toggle-btn { background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.25); color: #fff; padding: 9px 16px; border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 13px; white-space: nowrap; }
+        .theme-toggle-btn:hover { background: rgba(255,255,255,.25); }
+
+        nav { background: var(--bg-card); padding: 8px; border-radius: 14px; margin-bottom: 20px; border: 1px solid var(--border-color); }
+        nav ul { list-style: none; display: flex; gap: 8px; flex-wrap: wrap; }
+        nav li { flex: 1; text-align: center; min-width: 150px; }
+        nav a { display: block; text-decoration: none; color: var(--text-sub); font-weight: 600; font-size: 14px; padding: 10px 16px; border-radius: 10px; }
+        nav a.active, nav a:hover { background-color: var(--accent-blue); color: #fff; }
+
+        .alerts-panel { background: var(--bg-card); padding: 14px 20px; border-radius: 14px; border: 1px solid var(--border-color); margin-bottom: 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+        .alert-item { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+        .alert-badge { padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; white-space: nowrap; }
+        .bg-red { background: rgba(239,68,68,.15); color: #ef4444; border: 1px solid rgba(239,68,68,.3); }
+        .bg-amber { background: rgba(245,158,11,.15); color: #f59e0b; border: 1px solid rgba(245,158,11,.3); }
+        .bg-emerald { background: rgba(16,185,129,.15); color: #10b981; border: 1px solid rgba(16,185,129,.3); }
+
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 20px; }
+        .stat-card { background: var(--bg-card); padding: 20px; border-radius: 14px; border: 1px solid var(--border-color); cursor: pointer; display: flex; flex-direction: column; justify-content: space-between; }
+        .stat-card:hover { border-color: var(--accent-blue); transform: translateY(-3px); }
+        .stat-card .title { font-size: 13px; color: var(--text-sub); font-weight: 600; margin-bottom: 8px; }
+        .stat-card .value { font-size: 22px; font-weight: 800; margin-bottom: 6px; }
+        .stat-card .sub { font-size: 12px; color: var(--accent-blue); font-weight: 500; }
+
+        section { background: var(--bg-card); padding: 25px; border-radius: 16px; border: 1px solid var(--border-color); }
+        .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 15px; }
+        h2 { font-size: 18px; font-weight: 700; }
+        .top-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+        .btn-action { padding: 9px 14px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-inner); color: var(--text-color); font-weight: 600; cursor: pointer; font-size: 12px; }
+        .btn-action:hover { background: var(--accent-blue); color: #fff; border-color: var(--accent-blue); }
+
+        .filter-bar { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; align-items: center; }
+        .search-input { flex: 2; min-width: 220px; padding: 10px 14px; border: 1px solid var(--border-color); background: var(--bg-inner); color: var(--text-color); border-radius: 8px; font-size: 13px; outline: none; }
+        .search-input:focus { border-color: var(--accent-blue); }
+        .select-filter { padding: 10px 12px; border: 1px solid var(--border-color); background: var(--bg-inner); color: var(--text-color); border-radius: 8px; font-size: 13px; outline: none; cursor: pointer; }
+        .filter-btn { padding: 9px 14px; border: 1px solid var(--border-color); background: var(--bg-inner); color: var(--text-sub); border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 12px; }
+        .filter-btn.active { background: var(--accent-blue); color: #fff; border-color: var(--accent-blue); }
+
+        .table-responsive { overflow-x: auto; }
+        table { width: 100%; border-collapse: separate; border-spacing: 0; border-radius: 10px; overflow: hidden; }
+        th, td { padding: 12px 14px; text-align: left; font-size: 13px; border-bottom: 1px solid var(--border-color); color: var(--text-color); }
+        th { background: var(--bg-inner); color: var(--text-sub); font-weight: 600; text-transform: uppercase; font-size: 11px; letter-spacing: .5px; }
+        th.sortable { cursor: pointer; user-select: none; }
+        th.sortable:hover { color: var(--accent-blue); }
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background: var(--table-hover); }
+        .empty-row td { text-align: center; color: var(--text-sub); padding: 30px; }
+
+        .badge { padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; display: inline-block; white-space: nowrap; }
+        .badge-success { background: rgba(34,197,94,.15); color: #4ade80; }
+        .badge-info { background: rgba(59,130,246,.15); color: #60a5fa; }
+        .badge-warning { background: rgba(234,179,8,.15); color: #eab308; }
+        .badge-purple { background: rgba(139,92,246,.15); color: #a78bfa; }
+        .badge-danger { background: rgba(239,68,68,.15); color: #f87171; }
+
+        .actions-cell { display: flex; gap: 6px; }
+        .btn-view, .btn-edit, .btn-delete { color: #fff; border: none; padding: 6px 10px; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 12px; }
+        .btn-view { background: #3b82f6; } .btn-view:hover { background: #2563eb; }
+        .btn-confirm { color: #fff; border: none; padding: 6px 10px; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 12px; background: #10b981; } .btn-confirm:hover { background: #059669; }
+        .btn-edit { background: #f59e0b; } .btn-edit:hover { background: #d97706; }
+        .btn-delete { background: #ef4444; } .btn-delete:hover { background: #dc2626; }
+
+        .table-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 15px; flex-wrap: wrap; gap: 10px; font-size: 13px; color: var(--text-sub); }
+        .pagination { display: flex; gap: 6px; flex-wrap: wrap; }
+        .pagination button { min-width: 34px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-inner); color: var(--text-color); cursor: pointer; font-weight: 600; font-size: 12px; }
+        .pagination button.active { background: var(--accent-blue); color: #fff; border-color: var(--accent-blue); }
+        .pagination button:disabled { opacity: .4; cursor: default; }
+
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 1000; justify-content: center; align-items: center; backdrop-filter: blur(4px); }
+        .modal { background: var(--bg-card); padding: 25px; border-radius: 16px; border: 1px solid var(--border-color); width: 90%; max-width: 520px; max-height: 90vh; overflow-y: auto; color: var(--text-color); }
+        .modal h3 { font-size: 18px; margin-bottom: 15px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; }
+        .modal .form-group { margin-bottom: 12px; }
+        .modal .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .modal label { display: block; font-size: 12px; color: var(--text-sub); margin-bottom: 4px; font-weight: 500; }
+        .modal input, .modal select { width: 100%; padding: 9px 12px; background: var(--bg-inner); border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-color); font-size: 13px; outline: none; }
+        .modal input:focus { border-color: var(--accent-blue); }
+        .modal-btns { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+        .btn-save { background: var(--accent-blue); color: #fff; border: none; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 13px; }
+        .btn-cancel { background: var(--bg-inner); color: var(--text-color); border: 1px solid var(--border-color); padding: 8px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 13px; }
+        .btn-pdf { background: #10b981; color: #fff; border: none; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 13px; }
+
+        .profile-card { text-align: center; }
+        .profile-avatar { width: 70px; height: 70px; border-radius: 50%; background: linear-gradient(135deg, #2563eb, #1d4ed8); display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: bold; margin: 0 auto 12px; color: #fff; }
+        .profile-info { text-align: left; margin-top: 15px; background: var(--bg-inner); padding: 15px; border-radius: 10px; border: 1px solid var(--border-color); }
+        .profile-info p { font-size: 13px; margin-bottom: 8px; color: var(--text-sub); }
+        .profile-info strong { color: var(--text-color); }
+
+        @media (max-width: 600px) {
+            section { padding: 16px; }
+            .stat-card .value { font-size: 18px; }
+        }
+
+        @media print {
+            header button, nav, .alerts-panel, .top-actions, .filter-bar, .actions-cell, th:last-child, .table-footer { display: none !important; }
+            body { background: #fff; padding: 0; }
+            th, td { color: #000 !important; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <div>
+            <h1>«IT-Texnologiyalar» MChJ</h1>
+            <p>Korxona xodimlari va dasturchilari boshqaruv tizimi</p>
+        </div>
+        <button class="theme-toggle-btn" onclick="toggleTheme()">🌙 / ☀️ Rejim</button>
+    </header>
+
+    <nav id="mainNav"></nav>
+
+    <!-- Avtomatik bildirishnomalar -->
+    <div class="alerts-panel" id="alertsPanel"></div>
+
+    <div class="stats-grid">
+        <div class="stat-card" onclick="filterFormat('all')">
+            <span class="title">Jami Xodimlar</span><span class="value" id="statTotal">0</span><span class="sub">Barchasini ko'rish →</span>
+        </div>
+        <div class="stat-card" onclick="filterFormat('Offisda')">
+            <span class="title">Offisda</span><span class="value" id="statOffice">0</span><span class="sub">Faqat offisdagilar →</span>
+        </div>
+        <div class="stat-card" onclick="filterFormat('Masofaviy')">
+            <span class="title">Masofaviy (Remote)</span><span class="value" id="statRemote">0</span><span class="sub">Faqat masofaviylar →</span>
+        </div>
+        <div class="stat-card" onclick="filterFormat('Gibrid')">
+            <span class="title">Gibrid (Aralash)</span><span class="value" id="statHybrid">0</span><span class="sub">Faqat gibridlar →</span>
+        </div>
+        <div class="stat-card">
+            <span class="title">Oylik Jamg'arma</span><span class="value" id="statSalary">0</span><span class="sub" id="statAvg">O'rtacha: 0</span>
+        </div>
+    </div>
+
+    <section>
+        <div class="section-header">
+            <h2>Tizimdagi Dasturchilar va Mutaxassislar</h2>
+            <div class="top-actions">
+                <button class="btn-action admin-only" onclick="location.href='qoshish.html'">➕ Qo'shish</button>
+                <button class="btn-action admin-only" onclick="resetData()">🔄 Tiklash</button>
+                <button class="btn-action" onclick="window.print()">🖨️ Chop etish</button>
+                <button class="btn-action" onclick="exportCSV()">📊 Excel (CSV)</button>
+                <button class="btn-action" onclick="backupJSON()">💾 Zaxira</button>
+                <button class="btn-action admin-only" onclick="document.getElementById('importFile').click()">📂 Fayldan yuklash</button>
+                <input type="file" id="importFile" accept=".json" style="display:none" onchange="importJSON(this)">
+            </div>
+        </div>
+
+        <div class="filter-bar">
+            <input type="text" id="searchInput" class="search-input" placeholder="Ism, lavozim, loyiha yoki ID bo'yicha qidiruv...">
+            <select id="deptFilter" class="select-filter"></select>
+            <select id="statusFilter" class="select-filter">
+                <option value="all">Barcha holatlar</option>
+                <option value="Faol">Faol</option>
+                <option value="Sinov muddatida">Sinov muddatida</option>
+                <option value="Ta'tilda">Ta'tilda</option>
+                <option value="Ishdan ketgan">Ishdan ketgan</option>
+            </select>
+            <select id="sortSelect" class="select-filter">
+                <option value="none">Tartiblash</option>
+                <option value="salary-asc">Maosh: kamdan → ko'pga</option>
+                <option value="salary-desc">Maosh: ko'pdan → kamga</option>
+                <option value="name-asc">Ism: A → Z</option>
+                <option value="name-desc">Ism: Z → A</option>
+                <option value="id-asc">ID bo'yicha</option>
+            </select>
+            <button class="filter-btn active" data-format="all" onclick="filterFormat('all')">Barchasi</button>
+            <button class="filter-btn" data-format="Offisda" onclick="filterFormat('Offisda')">Offisda</button>
+            <button class="filter-btn" data-format="Masofaviy" onclick="filterFormat('Masofaviy')">Masofaviy</button>
+            <button class="filter-btn" data-format="Gibrid" onclick="filterFormat('Gibrid')">Gibrid</button>
+        </div>
+
+        <div class="table-responsive">
+            <table id="employeeTable">
+                <thead>
+                    <tr>
+                        <th class="sortable" onclick="quickSort('id')">ID ⇅</th>
+                        <th class="sortable" onclick="quickSort('name')">Ism-Familiya ⇅</th>
+                        <th>Bo'lim</th>
+                        <th>Lavozim</th>
+                        <th>Loyiha</th>
+                        <th class="sortable" onclick="quickSort('salary')">Maosh ⇅</th>
+                        <th>Format</th>
+                        <th>Holat</th>
+                        <th>Amallar</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody"></tbody>
+            </table>
+        </div>
+
+        <div class="table-footer">
+            <span id="tableInfo"></span>
+            <div style="display:flex; gap:10px; align-items:center;">
+                <select id="pageSize" class="select-filter">
+                    <option value="5">5 tadan</option>
+                    <option value="10" selected>10 tadan</option>
+                    <option value="20">20 tadan</option>
+                    <option value="1000">Hammasi</option>
+                </select>
+                <div class="pagination" id="pagination"></div>
+            </div>
+        </div>
+    </section>
+</div>
+
+<!-- Tahrirlash oynasi -->
+<div class="modal-overlay" id="editModal">
+    <div class="modal">
+        <h3>✏️ Xodim ma'lumotlarini tahrirlash</h3>
+        <div class="form-group"><label>Ism-Familiya:</label><input type="text" id="editName"></div>
+        <div class="form-row">
+            <div class="form-group"><label>Bo'lim:</label><select id="editDept"></select></div>
+            <div class="form-group"><label>Lavozim:</label><input type="text" id="editPos"></div>
+        </div>
+        <div class="form-group"><label>Loyiha:</label><input type="text" id="editProject"></div>
+        <div class="form-row">
+            <div class="form-group"><label>Maosh (so'm):</label><input type="number" id="editSalary" min="0"></div>
+            <div class="form-group"><label>Ish formati:</label>
+                <select id="editFormat">
+                    <option value="Offisda">Offisda</option>
+                    <option value="Masofaviy">Masofaviy</option>
+                    <option value="Gibrid">Gibrid</option>
+                </select>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group"><label>Holat:</label>
+                <select id="editStatus">
+                    <option value="Faol">Faol</option>
+                    <option value="Sinov muddatida">Sinov muddatida</option>
+                    <option value="Ta'tilda">Ta'tilda</option>
+                    <option value="Ishdan ketgan">Ishdan ketgan</option>
+                </select>
+            </div>
+            <div class="form-group"><label>Tug'ilgan sana:</label><input type="date" id="editBirth"></div>
+        </div>
+        <div class="form-group" id="editTrialBox" style="display:none"><label>Sinov muddati tugash sanasi:</label><input type="date" id="editTrialEnd"></div>
+        <div class="form-row">
+            <div class="form-group"><label>Email:</label><input type="email" id="editEmail"></div>
+            <div class="form-group"><label>Telefon:</label><input type="tel" id="editPhone"></div>
+        </div>
+        <div class="modal-btns">
+            <button class="btn-cancel" onclick="closeModal('editModal')">Bekor qilish</button>
+            <button class="btn-save" onclick="saveEdit()">Saqlash</button>
+        </div>
+    </div>
+</div>
+
+<!-- Profil oynasi -->
+<div class="modal-overlay" id="viewModal">
+    <div class="modal profile-card">
+        <div class="profile-avatar" id="viewAvatar"></div>
+        <h3 id="viewName" style="border:none; margin:0;"></h3>
+        <p id="viewPos" style="color:#60a5fa; font-size:13px;"></p>
+        <div class="profile-info">
+            <p>🆔 <strong>Xodim ID:</strong> <span id="viewId"></span></p>
+            <p>📁 <strong>Bo'lim:</strong> <span id="viewDept"></span></p>
+            <p>💻 <strong>Loyiha:</strong> <span id="viewProject"></span></p>
+            <p>💰 <strong>Oylik maosh:</strong> <span id="viewSalary"></span></p>
+            <p>🏢 <strong>Ish formati:</strong> <span id="viewFormat"></span></p>
+            <p>📌 <strong>Holat:</strong> <span id="viewStatus"></span></p>
+            <p>🎂 <strong>Tug'ilgan sana:</strong> <span id="viewBirth"></span></p>
+            <p>📆 <strong>Ish staji:</strong> <span id="viewHired"></span></p>
+            <p>📧 <strong>Email:</strong> <span id="viewEmail"></span></p>
+            <p>📞 <strong>Telefon:</strong> <span id="viewPhone"></span></p>
+        </div>
+        <div class="modal-btns">
+            <button class="btn-pdf" onclick="window.print()">📄 Chop etish</button>
+            <button class="btn-cancel" onclick="closeModal('viewModal')">Yopish</button>
+        </div>
+    </div>
+</div>
+
+<script src="common.js"></script>
+<script>
+    syncLeaveStatuses();
+    let employees = getEmployees();
+    let editId = null;
+    let activeFormat = 'all';
+    let pageNum = 1; // DIQQAT: common.js da currentPage() funksiyasi bor, shuning uchun boshqa nom
+    let sortState = { key: null, dir: 1 };
+    const $ = id => document.getElementById(id);
+
+    $('deptFilter').innerHTML = '<option value="all">Barcha bo\'limlar</option>' + DEPARTMENTS.map(d => `<option value="${d}">${d}</option>`).join('');
+    $('editDept').innerHTML = DEPARTMENTS.map(d => `<option value="${d}">${d}</option>`).join('');
+
+    function statusBadge(s) {
+        return { 'Faol': 'badge-success', "Ta'tilda": 'badge-warning', 'Sinov muddatida': 'badge-purple', 'Ishdan ketgan': 'badge-danger' }[s] || 'badge-info';
+    }
+    function formatBadge(f) {
+        return { 'Offisda': 'badge-success', 'Masofaviy': 'badge-info', 'Gibrid': 'badge-purple' }[f] || 'badge-info';
+    }
+
+    function getFiltered() {
+        const q = $('searchInput').value.toLowerCase().trim();
+        const dept = $('deptFilter').value;
+        const status = $('statusFilter').value;
+        let list = employees.filter(e =>
+            (e.name + ' ' + e.pos + ' ' + e.project + ' ' + e.dept + ' ' + e.id).toLowerCase().includes(q) &&
+            (dept === 'all' || e.dept === dept) &&
+            (status === 'all' || e.status === status) &&
+            (activeFormat === 'all' || e.format === activeFormat)
+        );
+        if (sortState.key) {
+            const k = sortState.key, d = sortState.dir;
+            list = [...list].sort((a, b) => k === 'salary' ? (a.salary - b.salary) * d : String(a[k]).localeCompare(String(b[k])) * d);
+        }
+        return list;
+    }
+
+    function renderTable() {
+        const list = getFiltered();
+        const size = Number($('pageSize').value);
+        const pages = Math.max(1, Math.ceil(list.length / size));
+        if (pageNum > pages) pageNum = pages;
+        const pageItems = list.slice((pageNum - 1) * size, pageNum * size);
+
+        $('tableBody').innerHTML = !pageItems.length
+            ? '<tr class="empty-row"><td colspan="9">🔍 Hech qanday xodim topilmadi</td></tr>'
+            : pageItems.map(emp => `
+                <tr>
+                    <td><strong>${escapeHtml(emp.id)}</strong></td>
+                    <td><span style="display:inline-flex;align-items:center;gap:8px">${avatarHtml(emp, 28)}<a href="profil.html?id=${emp.id}" style="color:inherit;text-decoration:none"><strong>${escapeHtml(emp.name)}</strong></a>${isBirthdayToday(emp.birthdate) ? ' 🎂' : ''}</span></td>
+                    <td>${escapeHtml(emp.dept)}</td>
+                    <td>${escapeHtml(emp.pos)}</td>
+                    <td>${escapeHtml(emp.project)}</td>
+                    <td>${formatMoney(emp.salary)}</td>
+                    <td><span class="badge ${formatBadge(emp.format)}">${escapeHtml(emp.format)}</span></td>
+                    <td><span class="badge ${statusBadge(emp.status)}">${escapeHtml(emp.status)}</span>${isOnTrial(emp) && emp.trialEnd ? `<div style="font-size:11px;color:${trialDaysLeft(emp) < 0 ? '#ef4444' : 'var(--text-sub)'};margin-top:4px">${emp.trialEnd} gacha · ${trialLeftText(trialDaysLeft(emp))}</div>` : ''}</td>
+                    <td><div class="actions-cell">
+                        <button class="btn-view" title="Ko'rish" onclick="viewRow('${emp.id}')">👁️</button>
+                        ${emp.status === 'Sinov muddatida' && isAdmin() ? `<button class="btn-confirm admin-only" title="Ishga qabul qilish" onclick="hireRow('${emp.id}')">✅</button>` : ''}
+                        <button class="btn-edit admin-only" title="Tahrirlash" onclick="editRow('${emp.id}')">✏️</button>
+                        <button class="btn-delete admin-only" title="O'chirish" onclick="deleteRow('${emp.id}')">🗑️</button>
+                    </div></td>
+                </tr>`).join('');
+
+        $('tableInfo').textContent = `Ko'rsatilmoqda: ${pageItems.length} ta (filtrlangan: ${list.length}, jami: ${employees.length})`;
+        renderPagination(pages);
+        updateStats();
+        renderAlerts();
+    }
+
+    function renderPagination(pages) {
+        let html = `<button ${pageNum === 1 ? 'disabled' : ''} onclick="goPage(${pageNum - 1})">‹</button>`;
+        for (let i = 1; i <= pages; i++) html += `<button class="${i === pageNum ? 'active' : ''}" onclick="goPage(${i})">${i}</button>`;
+        html += `<button ${pageNum === pages ? 'disabled' : ''} onclick="goPage(${pageNum + 1})">›</button>`;
+        $('pagination').innerHTML = html;
+    }
+    function goPage(p) { pageNum = p; renderTable(); }
+    function findIndex(id) { return employees.findIndex(e => e.id === id); }
+
+    function viewRow(id) {
+        const emp = employees[findIndex(id)];
+        $('viewAvatar').innerText = emp.name.split(' ').filter(Boolean).map(n => n[0]).slice(0, 2).join('').toUpperCase();
+        $('viewId').innerText = emp.id;
+        $('viewName').innerText = emp.name;
+        $('viewPos').innerText = emp.pos;
+        $('viewDept').innerText = emp.dept;
+        $('viewProject').innerText = emp.project;
+        $('viewSalary').innerText = formatMoney(emp.salary);
+        $('viewFormat').innerText = emp.format;
+        $('viewStatus').innerText = emp.status;
+        $('viewBirth').innerText = emp.birthdate || 'kiritilmagan';
+        if (emp.hired) {
+            const months = Math.floor((Date.now() - new Date(emp.hired)) / (30.44 * 86400000));
+            $('viewHired').innerText = `${Math.floor(months / 12)} yil ${months % 12} oy (${emp.hired} dan)`;
+        } else $('viewHired').innerText = 'kiritilmagan';
+        $('viewEmail').innerText = emp.email || 'kiritilmagan';
+        $('viewPhone').innerText = emp.phone || 'kiritilmagan';
+        $('viewModal').style.display = 'flex';
+    }
+
+    function editRow(id) {
+        if (!requireAdmin()) return;
+        editId = id;
+        const emp = employees[findIndex(id)];
+        $('editName').value = emp.name;
+        $('editDept').value = emp.dept;
+        $('editPos').value = emp.pos;
+        $('editProject').value = emp.project;
+        $('editSalary').value = emp.salary;
+        $('editFormat').value = emp.format;
+        $('editStatus').value = emp.status;
+        $('editBirth').value = emp.birthdate || '';
+        $('editEmail').value = emp.email || '';
+        $('editPhone').value = emp.phone || '';
+        $('editTrialEnd').value = emp.trialEnd || defaultTrialEnd(emp.hired);
+        toggleEditTrial();
+        $('editModal').style.display = 'flex';
+    }
+
+    function toggleEditTrial() {
+        $('editTrialBox').style.display = $('editStatus').value === 'Sinov muddatida' ? 'block' : 'none';
+    }
+    $('editStatus').addEventListener('change', toggleEditTrial);
+
+    // ✅ tugmasi: sinovdan doimiy ishga o'tkazish
+    function hireRow(id) {
+        if (!requireAdmin()) return;
+        const emp = employees[findIndex(id)];
+        if (!emp) return;
+        const left = trialDaysLeft(emp);
+        const msg = `${emp.name} sinov muddatidan o'tdimi?\n` +
+            (left !== null && left > 0 ? `(Sinov tugashiga hali ${left} kun bor)\n` : '') +
+            'Doimiy ishga qabul qilinsinmi?';
+        if (!confirm(msg)) return;
+        confirmEmployee(id);
+        employees = getEmployees();
+        renderTable();
+        showToast(`✅ ${emp.name} doimiy ishga qabul qilindi`);
+    }
+
+    function saveEdit() {
+        if (!requireAdmin()) return;
+        const i = findIndex(editId);
+        if (i < 0) return;
+        const name = $('editName').value.trim();
+        const salary = parseInt($('editSalary').value);
+        const email = $('editEmail').value.trim();
+        if (!name) return showToast("Ism bo'sh bo'lishi mumkin emas", 'error');
+        if (!salary || salary < 0) return showToast("Maoshni to'g'ri kiriting", 'error');
+        if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return showToast("Email noto'g'ri", 'error');
+
+        const oldStatus = employees[i].status;
+        const newStatus = $('editStatus').value;
+        const trialEnd = $('editTrialEnd').value;
+        if (newStatus === 'Sinov muddatida' && !trialEnd) return showToast('Sinov tugash sanasini kiriting', 'error');
+
+        if (newStatus === 'Sinov muddatida') {
+            employees[i].trialEnd = trialEnd;
+            delete employees[i].confirmedAt;        // qaytadan sinovga o'tkazildi
+        } else if (oldStatus === 'Sinov muddatida' && newStatus === 'Faol') {
+            employees[i].confirmedAt = todayStr();  // ✏️ orqali ham ishga qabul qilinsa
+        }
+
+        Object.assign(employees[i], {
+            name, salary, email,
+            dept: $('editDept').value,
+            pos: $('editPos').value.trim(),
+            project: $('editProject').value.trim(),
+            format: $('editFormat').value,
+            status: $('editStatus').value,
+            birthdate: $('editBirth').value,
+            phone: $('editPhone').value.trim()
+        });
+        saveEmployees(employees);
+        if (oldStatus === 'Sinov muddatida' && newStatus === 'Faol')
+            logHistory('Ishga qabul qilindi', `${name} (${editId}) sinov muddatidan o'tdi va doimiy ishga o'tkazildi`);
+        else
+            logHistory('Xodim tahrirlandi', `${name} (${editId})` + (oldStatus !== newStatus ? `, holat: ${oldStatus} → ${newStatus}` : ''));
+        closeModal('editModal');
+        renderTable();
+        showToast("✅ Ma'lumotlar saqlandi");
+    }
+
+    function deleteRow(id) {
+        if (!requireAdmin()) return;
+        const emp = employees[findIndex(id)];
+        if (confirm(`Haqiqatdan ham ${emp.name}ni o'chirmoqchimisiz?`)) {
+            employees.splice(findIndex(id), 1);
+            saveEmployees(employees);
+            logHistory("Xodim o'chirildi", `${emp.name} (${emp.id})`);
+            renderTable();
+            showToast(`🗑️ ${emp.name} o'chirildi`, 'warning');
+        }
+    }
+
+    function closeModal(id) { $(id).style.display = 'none'; }
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal('editModal'); closeModal('viewModal'); } });
+    document.querySelectorAll('.modal-overlay').forEach(o => o.addEventListener('click', e => { if (e.target === o) o.style.display = 'none'; }));
+
+    function filterFormat(format) {
+        activeFormat = format;
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.toggle('active', b.dataset.format === format));
+        pageNum = 1;
+        renderTable();
+    }
+
+    function applySortSelect() {
+        const v = $('sortSelect').value;
+        if (v === 'none') sortState = { key: null, dir: 1 };
+        else { const [k, d] = v.split('-'); sortState = { key: k, dir: d === 'desc' ? -1 : 1 }; }
+        renderTable();
+    }
+    function quickSort(key) {
+        sortState = { key, dir: sortState.key === key ? -sortState.dir : 1 };
+        $('sortSelect').value = 'none';
+        renderTable();
+    }
+
+    function updateStats() {
+        const count = f => employees.filter(e => e.format === f).length;
+        const total = employees.length;
+        const totalSalary = employees.reduce((s, e) => s + (Number(e.salary) || 0), 0);
+        $('statTotal').innerText = total + ' nafar';
+        $('statOffice').innerText = count('Offisda') + ' nafar';
+        $('statRemote').innerText = count('Masofaviy') + ' nafar';
+        $('statHybrid').innerText = count('Gibrid') + ' nafar';
+        $('statSalary').innerText = formatMoney(totalSalary);
+        $('statAvg').innerText = "O'rtacha: " + formatMoney(total ? Math.round(totalSalary / total) : 0);
+    }
+
+    function renderAlerts() {
+        const items = [];
+        upcomingBirthdays(employees, 7).slice(0, 3).forEach(e => {
+            items.push(e.daysLeft === 0
+                ? `<span class="alert-badge bg-red">Bugun</span><span>🎉 <strong>${escapeHtml(e.name)}</strong>ning tug'ilgan kuni!</span>`
+                : `<span class="alert-badge bg-amber">${e.daysLeft} kundan keyin</span><span>🎂 <strong>${escapeHtml(e.name)}</strong>ning tug'ilgan kuni</span>`);
+        });
+        const onLeave = employees.filter(e => e.status === "Ta'tilda");
+        if (onLeave.length) items.push(`<span class="alert-badge bg-amber">Ta'til</span><span>🏖️ Ta'tilda: <strong>${onLeave.map(e => escapeHtml(e.name)).join(', ')}</strong></span>`);
+        const monthAgo = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+        const newcomers = employees.filter(e => e.hired && e.hired >= monthAgo);
+        if (newcomers.length) items.push(`<span class="alert-badge bg-emerald">Yangi</span><span>👋 Oxirgi 30 kunda <strong>${newcomers.length} ta</strong> yangi xodim qo'shildi</span>`);
+        trialEndingList(employees, 7).forEach(e => {
+            items.push(`<span class="alert-badge ${e.trialLeft <= 0 ? 'bg-red' : 'bg-amber'}">${trialLeftText(e.trialLeft)}</span><span>🧪 <strong>${escapeHtml(e.name)}</strong>ning sinov muddati tugayapti (${e.trialEnd})</span>`);
+        });
+        const trial = employees.filter(isOnTrial).length;
+        if (trial) items.push(`<span class="alert-badge bg-emerald">Sinov</span><span>🧪 Sinov muddatida: <strong>${trial} ta</strong> xodim</span>`);
+        if (!items.length) items.push(`<span class="alert-badge bg-emerald">OK</span><span>Hozircha yangi bildirishnoma yo'q</span>`);
+        $('alertsPanel').innerHTML = items.map(i => `<div class="alert-item">${i}</div>`).join('');
+    }
+
+    function resetData() {
+        if (!requireAdmin()) return;
+        if (confirm("Barcha ma'lumotlarni boshlang'ich holatga qaytarmoqchimisiz?")) {
+            employees = defaultEmployees.map(e => ({ ...e }));
+            saveEmployees(employees);
+            logHistory('Ma\'lumotlar tiklandi', "Xodimlar boshlang'ich holatga qaytarildi");
+            renderTable();
+            showToast("🔄 Boshlang'ich ma'lumotlar tiklandi", 'info');
+        }
+    }
+
+    function exportCSV() {
+        downloadCSV('IT_Xodimlar_Royxati.csv',
+            ['ID', 'Ism-Familiya', "Bo'lim", 'Lavozim', 'Loyiha', 'Maosh', 'Format', 'Holat', 'Email', 'Telefon'],
+            getFiltered().map(e => [e.id, e.name, e.dept, e.pos, e.project, e.salary, e.format, e.status, e.email, e.phone]));
+        showToast('📊 Fayl yuklab olindi');
+    }
+
+    function backupJSON() {
+        downloadFile(JSON.stringify(employees, null, 2), `xodimlar_zaxira_${todayStr()}.json`, 'application/json');
+        showToast('💾 Zaxira nusxa saqlandi');
+    }
+
+    function importJSON(input) {
+        if (!requireAdmin()) { input.value = ''; return; }
+        const file = input.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+            try {
+                const data = JSON.parse(reader.result);
+                if (!Array.isArray(data) || !data.every(e => e.id && e.name)) throw new Error();
+                employees = data;
+                saveEmployees(employees);
+                logHistory("Fayldan yuklandi", `${data.length} ta xodim`);
+                renderTable();
+                showToast(`📂 ${data.length} ta xodim yuklandi`);
+            } catch (e) { showToast("Fayl formati noto'g'ri", 'error'); }
+            input.value = '';
+        };
+        reader.readAsText(file);
+    }
+
+    $('searchInput').addEventListener('input', () => { pageNum = 1; renderTable(); });
+    $('deptFilter').addEventListener('change', () => { pageNum = 1; renderTable(); });
+    $('statusFilter').addEventListener('change', () => { pageNum = 1; renderTable(); });
+    $('sortSelect').addEventListener('change', applySortSelect);
+    $('pageSize').addEventListener('change', () => { pageNum = 1; renderTable(); });
+
+    renderTable();
+</script>
+</body>
+</html>

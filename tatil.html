@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT-Texnologiyalar — Ta'til jadvali</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .hint { font-size: 12px; color: var(--accent-blue); margin-top: 6px; font-weight: 600; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <div>
+            <h1>«IT-Texnologiyalar» MChJ</h1>
+            <p>Ta'tillar jadvali va qolgan kunlar</p>
+        </div>
+        <button class="theme-toggle-btn" onclick="toggleTheme()">🌙 / ☀️ Rejim</button>
+    </header>
+
+    <nav id="mainNav"></nav>
+
+    <div class="stats-grid">
+        <div class="stat-card" style="--c:#10b981"><div class="title">🏖️ Hozir ta'tilda</div><div class="value" id="sNow">0</div><div class="sub" id="sNowNames"></div></div>
+        <div class="stat-card" style="--c:#3b82f6"><div class="title">📅 Rejalashtirilgan</div><div class="value" id="sPlanned">0</div></div>
+        <div class="stat-card" style="--c:#f59e0b"><div class="title">📊 Bu yil jami ta'til kunlari</div><div class="value" id="sYear">0</div></div>
+        <div class="stat-card" style="--c:#ef4444"><div class="title">🤒 Bu yil kasallik kunlari</div><div class="value" id="sSick">0</div></div>
+    </div>
+
+    <section class="admin-only">
+        <h2 style="margin-bottom:16px">➕ Yangi ta'til qo'shish</h2>
+        <div class="form-grid">
+            <div class="form-group"><label>Xodim</label><select id="lEmp"></select><div class="hint" id="balanceHint"></div></div>
+            <div class="form-group"><label>Ta'til turi</label>
+                <select id="lType">
+                    <option value="Yillik">Yillik (haq to'lanadigan)</option>
+                    <option value="Kasallik">Kasallik</option>
+                    <option value="Oilaviy">Oilaviy sabab</option>
+                    <option value="O'z hisobidan">O'z hisobidan</option>
+                </select>
+            </div>
+            <div class="form-group"><label>Boshlanish</label><input type="date" id="lFrom"></div>
+            <div class="form-group"><label>Tugash</label><input type="date" id="lTo"><div class="hint" id="daysHint"></div></div>
+        </div>
+        <div class="form-group"><label>Izoh</label><input id="lNote" placeholder="Masalan: Yozgi dam olish"></div>
+        <button class="btn btn-primary" onclick="addLeave()">💾 Ta'tilni saqlash</button>
+    </section>
+
+    <section>
+        <div class="section-header">
+            <h2>📋 Ta'tillar ro'yxati</h2>
+            <div class="controls">
+                <input type="text" id="search" placeholder="Xodim qidirish...">
+                <select id="stateFilter">
+                    <option value="all">Barchasi</option>
+                    <option value="Davom etmoqda">Davom etmoqda</option>
+                    <option value="Rejalashtirilgan">Rejalashtirilgan</option>
+                    <option value="Tugagan">Tugagan</option>
+                </select>
+                <button class="btn" onclick="exportLeaves()">📊 CSV</button>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table>
+                <thead><tr><th>Xodim</th><th>Turi</th><th>Sana</th><th>Kun</th><th>Holat</th><th>Izoh</th><th class="admin-only">Amal</th></tr></thead>
+                <tbody id="leaveBody"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section>
+        <h2>⚖️ Yillik ta'til balansi (<span id="yearLabel"></span>-yil, limit <span id="limitLabel"></span> kun)</h2>
+        <div class="table-responsive" style="margin-top:14px">
+            <table>
+                <thead><tr><th>Xodim</th><th>Bo'lim</th><th>Ishlatilgan</th><th>Qolgan</th><th style="min-width:160px">Balans</th><th>Kasallik kunlari</th></tr></thead>
+                <tbody id="balanceBody"></tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<script src="common.js"></script>
+<script>
+    syncLeaveStatuses();
+    const $ = id => document.getElementById(id);
+    let leaves = getLeaves();
+    const year = new Date().getFullYear();
+    const TYPE_BADGE = { 'Yillik': 'badge-info', 'Kasallik': 'badge-danger', 'Oilaviy': 'badge-purple', "O'z hisobidan": 'badge-warning' };
+    const STATE_BADGE = { 'Rejalashtirilgan': 'badge-info', 'Davom etmoqda': 'badge-success', 'Tugagan': 'badge-warning' };
+
+    function empById(id) { return getEmployees().find(e => e.id === id) || { id, name: id + " (o'chirilgan)", dept: '—' }; }
+
+    $('yearLabel').textContent = year;
+    $('limitLabel').textContent = ANNUAL_LEAVE_DAYS;
+    $('lEmp').innerHTML = getEmployees().filter(e => e.status !== 'Ishdan ketgan')
+        .map(e => `<option value="${e.id}">${escapeHtml(e.name)} (${e.id})</option>`).join('');
+    $('lFrom').value = todayStr();
+    $('lTo').value = dateOffset(6);
+
+    function updateHints() {
+        const f = $('lFrom').value, t = $('lTo').value;
+        $('daysHint').textContent = f && t && t >= f ? `Jami: ${daysBetween(f, t)} kun` : "⚠️ Sanalar noto'g'ri";
+        $('balanceHint').textContent = `Yillik ta'tildan qolgan: ${ANNUAL_LEAVE_DAYS - usedAnnualLeave($('lEmp').value)} kun`;
+    }
+
+    function addLeave() {
+        if (!requireAdmin()) return;
+        const empId = $('lEmp').value, type = $('lType').value, from = $('lFrom').value, to = $('lTo').value, note = $('lNote').value.trim();
+        if (!from || !to || to < from) return showToast("Sanalarni to'g'ri kiriting", 'error');
+        if (leaves.some(l => l.empId === empId && !(to < l.from || from > l.to))) return showToast("Bu sanalarda xodimning boshqa ta'tili bor", 'error');
+        const days = daysBetween(from, to);
+        if (type === 'Yillik') {
+            const left = ANNUAL_LEAVE_DAYS - usedAnnualLeave(empId, Number(from.slice(0, 4)));
+            if (days > left) return showToast(`Yillik limit yetmaydi: atigi ${left} kun qolgan`, 'error');
+        }
+        const id = leaves.reduce((m, l) => Math.max(m, l.id), 0) + 1;
+        leaves.push({ id, empId, type, from, to, note });
+        saveLeaves(leaves);
+        syncLeaveStatuses();
+        logHistory("Ta'til qo'shildi", `${empById(empId).name}: ${type}, ${from} — ${to} (${days} kun)`);
+        $('lNote').value = '';
+        render();
+        showToast("✅ Ta'til qo'shildi");
+    }
+
+    function removeLeave(id) {
+        if (!requireAdmin()) return;
+        const l = leaves.find(x => x.id === id);
+        if (!confirm(`${empById(l.empId).name} ta'tilini o'chirasizmi?`)) return;
+        leaves = leaves.filter(x => x.id !== id);
+        saveLeaves(leaves);
+        syncLeaveStatuses();
+        logHistory("Ta'til o'chirildi", `${empById(l.empId).name}: ${l.from} — ${l.to}`);
+        render();
+        showToast("🗑️ Ta'til o'chirildi", 'warning');
+    }
+
+    function filteredLeaves() {
+        const q = $('search').value.toLowerCase();
+        const st = $('stateFilter').value;
+        return [...leaves].sort((a, b) => b.from.localeCompare(a.from))
+            .filter(l => empById(l.empId).name.toLowerCase().includes(q) && (st === 'all' || leaveState(l) === st));
+    }
+
+    function render() {
+        const list = filteredLeaves();
+        $('leaveBody').innerHTML = list.length ? list.map(l => {
+            const e = empById(l.empId), state = leaveState(l);
+            return `
+            <tr>
+                <td><span style="display:inline-flex;align-items:center;gap:8px">${avatarHtml(e, 28)}<strong>${escapeHtml(e.name)}</strong></span></td>
+                <td><span class="badge ${TYPE_BADGE[l.type] || 'badge-info'}">${escapeHtml(l.type)}</span></td>
+                <td>${l.from} — ${l.to}</td>
+                <td><strong>${daysBetween(l.from, l.to)}</strong></td>
+                <td><span class="badge ${STATE_BADGE[state]}">${state}</span></td>
+                <td>${escapeHtml(l.note || '')}</td>
+                <td class="admin-only"><button class="btn btn-sm btn-danger" onclick="removeLeave(${l.id})">🗑️</button></td>
+            </tr>`;
+        }).join('') : '<tr><td colspan="7" class="empty">Ta\'til topilmadi</td></tr>';
+
+        const now = leaves.filter(l => leaveState(l) === 'Davom etmoqda');
+        $('sNow').textContent = now.length;
+        $('sNowNames').textContent = now.map(l => empById(l.empId).name).join(', ');
+        $('sPlanned').textContent = leaves.filter(l => leaveState(l) === 'Rejalashtirilgan').length;
+        const thisYear = leaves.filter(l => l.from.startsWith(String(year)));
+        $('sYear').textContent = thisYear.reduce((s, l) => s + daysBetween(l.from, l.to), 0);
+        $('sSick').textContent = thisYear.filter(l => l.type === 'Kasallik').reduce((s, l) => s + daysBetween(l.from, l.to), 0);
+
+        $('balanceBody').innerHTML = getEmployees().filter(e => e.status !== 'Ishdan ketgan').map(e => {
+            const used = usedAnnualLeave(e.id, year);
+            const left = Math.max(0, ANNUAL_LEAVE_DAYS - used);
+            const pct = Math.min(100, Math.round(used / ANNUAL_LEAVE_DAYS * 100));
+            const sick = leaves.filter(l => l.empId === e.id && l.type === 'Kasallik' && l.from.startsWith(String(year))).reduce((s, l) => s + daysBetween(l.from, l.to), 0);
+            const color = pct >= 90 ? '#ef4444' : pct >= 50 ? '#f59e0b' : '#10b981';
+            return `
+            <tr>
+                <td><span style="display:inline-flex;align-items:center;gap:8px">${avatarHtml(e, 28)}<strong>${escapeHtml(e.name)}</strong></span></td>
+                <td>${escapeHtml(e.dept)}</td>
+                <td>${used} kun</td>
+                <td><strong style="color:${color}">${left} kun</strong></td>
+                <td><div class="bar"><div style="width:${pct}%;background:${color}"></div></div></td>
+                <td>${sick} kun</td>
+            </tr>`;
+        }).join('');
+
+        updateHints();
+    }
+
+    function exportLeaves() {
+        downloadCSV(`Tatillar_${todayStr()}.csv`, ['Xodim', 'ID', 'Turi', 'Boshlanish', 'Tugash', 'Kun', 'Holat', 'Izoh'],
+            filteredLeaves().map(l => [empById(l.empId).name, l.empId, l.type, l.from, l.to, daysBetween(l.from, l.to), leaveState(l), l.note]));
+    }
+
+    ['lEmp', 'lFrom', 'lTo'].forEach(id => $(id).addEventListener('change', updateHints));
+    $('search').addEventListener('input', render);
+    $('stateFilter').addEventListener('change', render);
+
+    render();
+</script>
+</body>
+</html>

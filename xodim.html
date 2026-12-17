@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Xodim kabineti</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .hero { background: linear-gradient(135deg,#065f46,#10b981 60%,#3b82f6); border-radius: 18px; padding: 24px 28px; color: #fff; margin-bottom: 20px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+        .hero h2 { font-size: 22px; } .hero p { opacity: .9; font-size: 14px; margin-top: 4px; }
+        .mini-avatar { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: rgba(255,255,255,.25); color: #fff; font-weight: 700; flex-shrink: 0; }
+        .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+        .tab { padding: 10px 16px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--bg-card); color: var(--text-color); font-weight: 600; font-size: 13px; cursor: pointer; }
+        .tab.active { background: var(--accent-blue); color: #fff; border-color: var(--accent-blue); }
+        .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; margin-bottom: 20px; }
+        @media (max-width: 500px) { .grid2 { grid-template-columns: 1fr; } }
+        .chip { padding: 6px 9px; border-radius: 8px; font-size: 11px; font-weight: 600; color: #fff; }
+        .hint { font-size: 12px; color: var(--accent-blue); margin-top: 6px; font-weight: 600; }
+        .bar { height: 8px; background: var(--bg-inner); border-radius: 6px; overflow: hidden; margin-top: 8px; }
+        .bar i { display: block; height: 100%; background: linear-gradient(90deg,#10b981,#3b82f6); }
+        .warn { background: rgba(245,158,11,.12); border: 1px solid rgba(245,158,11,.4); color: #f59e0b; padding: 12px 16px; border-radius: 12px; margin-bottom: 16px; font-size: 13px; font-weight: 600; }
+        .big { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 10px 0; text-align: center; }
+        .bday { background: linear-gradient(135deg,#ec4899,#f59e0b); color: #fff; border-radius: 18px; padding: 20px 24px; margin-bottom: 16px; display: flex; gap: 16px; align-items: center; box-shadow: 0 12px 30px rgba(236,72,153,.35); }
+        .note { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-radius: 14px; margin-bottom: 12px; font-size: 14px; font-weight: 700; border: 1px solid; }
+        .note.ok { background: rgba(16,185,129,.12); border-color: rgba(16,185,129,.4); color: #10b981; }
+        .note.no { background: rgba(239,68,68,.12); border-color: rgba(239,68,68,.4); color: #ef4444; }
+        .note .btn { margin-left: auto; }
+        .an { padding: 10px 0; border-bottom: 1px dashed var(--border-color); font-size: 14px; }
+        .an:last-child { border-bottom: none; }
+        .slip { max-width: 680px; margin: 0 auto; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 18px; overflow: hidden; }
+        .slip-h { background: linear-gradient(135deg,#1e3a8a,#3b82f6); color: #fff; padding: 22px 26px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+        .slip-h h2 { font-size: 19px; } .slip-h p { opacity: .85; font-size: 13px; margin-top: 4px; }
+        .slip-b { padding: 22px 26px; }
+        .ln { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px dashed var(--border-color); font-size: 14px; gap: 10px; }
+        .ln small { display: block; color: var(--text-sub); font-size: 12px; }
+        .ln.plus b { color: #10b981; } .ln.minus b { color: #ef4444; }
+        .total { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; padding: 16px 20px; border-radius: 14px; background: rgba(16,185,129,.12); border: 1px solid rgba(16,185,129,.35); }
+        .total b { font-size: 22px; color: #10b981; }
+        @media print { header, .tabs, #notes, .no-print { display: none !important; } body { background: #fff !important; } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <div><h1>Xodim kabineti</h1><p id="hSub"></p></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="theme-toggle-btn" onclick="toggleTheme()">🌙 / ☀️</button>
+            <button class="btn btn-danger" onclick="logout()">🚪 Chiqish</button>
+        </div>
+    </header>
+    <div id="notes"></div>
+    <div class="tabs" id="tabs"></div>
+    <div id="page"></div>
+</div>
+
+<script src="common.js"></script>
+<script>
+    const $ = id => document.getElementById(id);
+    const user = currentUser();
+    const RQ_KEY = 'it_leave_requests', CI_KEY = 'it_checkins';
+    const SEEN_KEY = 'seen_req_' + user.empId;           // 'it_' bilan boshlanmaydi: faqat shu brauzerda qoladi
+    const WORK_START = '09:00', GRACE_MIN = 10;
+    const HOLIDAYS = ['01-01', '03-08', '03-21', '05-09', '09-01', '10-01', '12-08'];
+    const BADGE = { 'Kutilmoqda': 'badge-warning', 'Tasdiqlandi': 'badge-success', 'Rad etildi': 'badge-danger' };
+    const COL = { keldi: '#10b981', kechikdi: '#f59e0b', sababli: '#3b82f6', kelmadi: '#ef4444' };
+    const TABS = [['home', '🏠 Bosh sahifa'], ['att', '📅 Davomat'], ['leave', "🏖️ Ta'til"], ['pay', '💰 Maosh'], ['profile', '👤 Profil'], ['pass', '🔒 Parol']];
+    let tab = 'home', slipMonth = todayStr().slice(0, 7), leftDays = 0;
+
+    const me = () => getEmployees().find(x => x.id === user.empId);
+    const getAtt = () => { const d = getJSON(ATT_KEY, null); return d && d.days ? { days: d.days, perf: d.perf || {} } : { days: {}, perf: {} }; };
+    const getReqs = () => getJSON(RQ_KEY, []), saveReqs = l => setJSON(RQ_KEY, l);
+    const nowHM = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+    const overlaps = (id, from, to) =>
+        getLeaves().some(l => l.empId === id && !(to < l.from || from > l.to)) ||
+        getReqs().some(r => r.empId === id && r.status === 'Kutilmoqda' && !(to < r.from || from > r.to));
+
+    function stats(e) {
+        const att = getAtt(), days = Object.keys(att.days).sort().slice(-30);
+        let t = 0, s = 0;
+        days.forEach(d => { const v = (att.days[d] || {})[e.id]; if (v) { t++; s += v === 'keldi' || v === 'sababli' ? 1 : v === 'kechikdi' ? .5 : 0; } });
+        return { att, days, pct: t ? Math.round(s / t * 100) : 0, left: Math.max(0, ANNUAL_LEAVE_DAYS - usedAnnualLeave(e.id)) };
+    }
+
+    /* ---------- umumiy ---------- */
+    function go(t) {
+        if (user.must && t !== 'pass') { showToast("Avval yangi parol o'rnating", 'warning'); t = 'pass'; }
+        tab = t; render();
+    }
+    function render() {
+        const e = me();
+        if (!e || e.status === 'Ishdan ketgan') { logout(); return; }
+        syncLeaveStatuses();
+        ensureGiftLocal(e);
+        $('hSub').textContent = `${e.name} · ${e.id}`;
+        $('notes').innerHTML = user.must ? '' : birthdayHtml(e) + resultNotes(e);
+        $('tabs').innerHTML = TABS.map(([k, t]) => `<button class="tab ${k === tab ? 'active' : ''}" onclick="go('${k}')">${t}</button>`).join('');
+        $('page').innerHTML = ({ home: viewHome, att: viewAtt, leave: viewLeave, pay: viewPay, profile: viewProfile, pass: viewPass })[tab](e);
+        if (tab === 'leave') initLeave();
+    }
+
+    /* ---------- Tug'ilgan kun: tepada turadi + bonus ---------- */
+    function ensureGiftLocal(e) {          // server bo'lmagan holat uchun zaxira (serverda u o'zi beriladi)
+        if (!isBirthdayToday(e.birthdate)) return;
+        const y = todayStr().slice(0, 4), g = getJSON(GIFT_KEY, {}), list = g[e.id] || [];
+        if (list.some(x => String(x.date).startsWith(y))) return;
+        list.push({ date: todayStr(), amount: Number(getJSON('it_settings', {}).bdBonus ?? 100000) || 0, note: "Tug'ilgan kun sovg'asi" });
+        g[e.id] = list; setJSON(GIFT_KEY, g);
+    }
+    function birthdayHtml(e) {
+        if (!isBirthdayToday(e.birthdate)) return '';
+        const g = ((getJSON(GIFT_KEY, {})[e.id]) || []).find(x => x.date === todayStr());
+        return `<div class="bday"><div style="font-size:48px">🎂</div><div>
+            <div style="font-size:19px;font-weight:800">Tug'ilgan kuningiz muborak, ${escapeHtml(e.name.split(' ')[0])}! 🎉</div>
+            <div style="opacity:.95;margin-top:4px;font-size:14px">${g && g.amount ? `Jamoa nomidan sizga <b>🎁 ${formatMoney(g.amount)}</b> bonus sovg'a qilindi. U shu oy maoshingizga qo'shiladi.` : 'Jamoa nomidan sizga eng yaxshi tilaklar!'}</div></div></div>`;
+    }
+
+    /* ---------- Ta'til natijasi: tepada chiqadi, OK bosilsa yo'qoladi ---------- */
+    function resultNotes(e) {
+        const seen = getJSON(SEEN_KEY, []);
+        return getReqs().filter(r => r.empId === e.id && r.status !== 'Kutilmoqda' && !seen.includes(r.id + ':' + r.status))
+            .sort((a, b) => b.id - a.id).slice(0, 3).map(r => {
+                const ok = r.status === 'Tasdiqlandi';
+                return `<div class="note ${ok ? 'ok' : 'no'}"><span style="font-size:22px">${ok ? '✅' : '❌'}</span>
+                    <div>${ok ? "Ta'tilingiz tasdiqlandi" : "Ta'til so'rovingiz rad etildi"}
+                    <div style="font-weight:500;font-size:12px;opacity:.9">${escapeHtml(r.type)}: ${r.from} — ${r.to}${r.reply && r.reply !== r.status ? ' · ' + escapeHtml(r.reply) : ''}</div></div>
+                    <button class="btn btn-sm" onclick="seeReq(${r.id},'${r.status}')">OK</button></div>`;
+            }).join('');
+    }
+    function seeReq(id, st) { const s = getJSON(SEEN_KEY, []); s.push(id + ':' + st); setJSON(SEEN_KEY, s); render(); }
+
+    /* ---------- Bosh sahifa ---------- */
+    function viewHome(e) {
+        const st = stats(e);
+        const pending = getReqs().filter(r => r.empId === e.id && r.status === 'Kutilmoqda').length;
+        const all = e.project === 'Barcha Loyihalar';
+        const prj = getProjects().filter(p => all || p.name === e.project);
+        const an = getJSON('it_announcements', []).slice(0, 5);
+        return `
+        <div class="hero">${avatarHtml(e, 72)}<div><h2>Salom, ${escapeHtml(e.name.split(' ')[0])}! 👋</h2><p>${escapeHtml(e.pos)} · ${escapeHtml(e.dept)}</p><p>${escapeHtml(e.format)} · ${escapeHtml(e.status)} · ${e.hired ? 'Ishga kirgan: ' + e.hired : ''}</p></div></div>
+        <section><h2 style="margin-bottom:12px">📢 E'lonlar</h2>
+            ${an.map(a => `<div class="an">${escapeHtml(a.t)}<div class="sub-text">${a.d}${a.d >= dateOffset(-3) ? ' · <b style="color:#ef4444">yangi</b>' : ''}</div></div>`).join('') || '<div class="empty">Hozircha e\'lon yo\'q</div>'}
+        </section>
+        <div class="stats-grid">
+            <div class="stat-card" style="--c:#10b981"><div class="title">Davomat (30 kun)</div><div class="value">${st.pct}%</div></div>
+            <div class="stat-card" style="--c:#f59e0b"><div class="title">Ta'til qoldig'i</div><div class="value">${st.left} kun</div></div>
+            <div class="stat-card" style="--c:#3b82f6"><div class="title">Oklad</div><div class="value" style="font-size:18px">${formatMoney(e.salary)}</div></div>
+            <div class="stat-card" style="--c:#8b5cf6"><div class="title">Kutilayotgan so'rov</div><div class="value">${pending} ta</div></div>
+        </div>
+        <section><h2 style="margin-bottom:12px">💼 Mening loyiham</h2>
+            ${prj.map(p => `<div style="margin-bottom:14px"><strong>${escapeHtml(p.name)}</strong> <span class="badge badge-info">${escapeHtml(p.status)}</span>
+                <div class="sub-text">${escapeHtml(p.client)} · Muddat: ${p.deadline}</div><div class="bar"><i style="width:${p.progress}%"></i></div><div class="sub-text">${p.progress}% bajarildi</div></div>`).join('') || '<div class="empty">Loyiha biriktirilmagan</div>'}
+        </section>`;
+    }
+
+    /* ---------- Davomat ---------- */
+    function viewAtt(e) {
+        const st = stats(e), t = todayStr(), ci = getJSON(CI_KEY, {});
+        const rec = (ci[t] || {})[e.id] || {}, mark = (st.att.days[t] || {})[e.id], wd = new Date().getDay();
+        const onLeave = getLeaves().some(l => l.empId === e.id && leaveState(l) === 'Davom etmoqda');
+        let act;
+        if (wd === 0 || wd === 6) act = '<div class="sub-text">Bugun dam olish kuni 🌴</div>';
+        else if (onLeave) act = "<div class=\"sub-text\">Siz hozir ta'tildasiz 🏖️</div>";
+        else if (!rec.in) act = `<button class="btn btn-primary" style="padding:16px 32px;font-size:16px" onclick="checkIn()">✅ Keldim</button>`;
+        else if (!rec.out) act = `<div>Kelgan vaqt: <b>${rec.in}</b> ${mark === 'kechikdi' ? '<span class="badge badge-warning">kechikdi</span>' : ''}</div><button class="btn btn-danger" style="padding:14px 28px;font-size:15px" onclick="checkOut()">🚪 Ketdim</button>`;
+        else act = `<div>Keldi: <b>${rec.in}</b> · Ketdi: <b>${rec.out}</b> ✅</div>`;
+        const rows = st.days.slice().reverse().map(d => {
+            const v = (st.att.days[d] || {})[e.id], r = (ci[d] || {})[e.id] || {};
+            return `<tr><td>${d}</td><td><span class="chip" style="background:${COL[v] || '#64748b'}">${v || '—'}</span></td><td>${r.in || '—'}</td><td>${r.out || '—'}</td></tr>`;
+        }).join('');
+        return `
+        <section><h2 style="margin-bottom:6px">⏰ Bugun — ${t}</h2><div class="sub-text">Ish boshlanishi ${WORK_START}, ${GRACE_MIN} daqiqadan keyin kelsangiz «kechikdi» deb yoziladi.</div>
+            <div class="big"><div style="font-size:34px;font-weight:800" id="clock">${nowHM()}</div>${act}</div></section>
+        <section><h2 style="margin-bottom:12px">📅 Oxirgi 30 kun</h2><div class="table-responsive"><table>
+            <thead><tr><th>Sana</th><th>Holat</th><th>Keldi</th><th>Ketdi</th></tr></thead>
+            <tbody>${rows || '<tr><td colspan="4" class="empty">Ma\'lumot yo\'q</td></tr>'}</tbody></table></div>
+            <div class="sub-text" style="margin-top:10px">Yashil — keldi · sariq — kechikdi · ko'k — sababli · qizil — kelmadi</div></section>`;
+    }
+    function checkIn() {
+        const e = me(), t = todayStr(), hm = nowHM(), ci = getJSON(CI_KEY, {});
+        ci[t] = ci[t] || {};
+        if (ci[t][e.id] && ci[t][e.id].in) return;
+        ci[t][e.id] = { in: hm }; setJSON(CI_KEY, ci);
+        const att = getAtt(); att.days[t] = att.days[t] || {};
+        if (!att.days[t][e.id]) {
+            const [h, m] = WORK_START.split(':').map(Number), [ch, cm] = hm.split(':').map(Number);
+            att.days[t][e.id] = ch * 60 + cm > h * 60 + m + GRACE_MIN ? 'kechikdi' : 'keldi';
+            setJSON(ATT_KEY, att);
+        }
+        logHistory('Davomat', `${e.name}: kelish ${hm}`);
+        showToast('✅ Kelishingiz qayd etildi'); render();
+    }
+    function checkOut() {
+        const e = me(), t = todayStr(), hm = nowHM(), ci = getJSON(CI_KEY, {});
+        if (!ci[t] || !ci[t][e.id]) return;
+        ci[t][e.id].out = hm; setJSON(CI_KEY, ci);
+        logHistory('Davomat', `${e.name}: ketish ${hm}`);
+        showToast('👋 Ketishingiz qayd etildi'); render();
+    }
+
+    /* ---------- Ta'til ---------- */
+    function viewLeave(e) {
+        leftDays = Math.max(0, ANNUAL_LEAVE_DAYS - usedAnnualLeave(e.id));
+        const mine = getReqs().filter(r => r.empId === e.id).sort((a, b) => b.id - a.id);
+        const mine2 = getLeaves().filter(l => l.empId === e.id).sort((a, b) => b.from.localeCompare(a.from));
+        return `
+        <div class="grid2">
+            <section><h2 style="margin-bottom:14px">📝 Ta'til so'rash</h2>
+                <div class="form-group"><label>Ta'til turi</label><select id="rType"><option value="Yillik">Yillik (haq to'lanadigan)</option><option value="Kasallik">Kasallik</option><option value="Oilaviy">Oilaviy sabab</option><option value="O'z hisobidan">O'z hisobidan</option></select></div>
+                <div class="form-grid"><div class="form-group"><label>Boshlanish</label><input type="date" id="rFrom"></div><div class="form-group"><label>Tugash</label><input type="date" id="rTo"></div></div>
+                <div class="hint" id="rHint"></div>
+                <div class="form-group" style="margin-top:10px"><label>Sabab / izoh</label><input id="rNote" placeholder="Masalan: Yozgi dam olish"></div>
+                <button class="btn btn-primary" onclick="sendRequest()">📨 So'rov yuborish</button></section>
+            <section><h2 style="margin-bottom:14px">📊 Qoldiq</h2><div class="stat-card" style="--c:#f59e0b"><div class="title">Yillik ta'til qoldig'i</div><div class="value">${leftDays} / ${ANNUAL_LEAVE_DAYS} kun</div></div></section>
+        </div>
+        <section><h2 style="margin-bottom:12px">📨 Mening so'rovlarim</h2><div class="table-responsive"><table>
+            <thead><tr><th>Tur</th><th>Sana</th><th>Kun</th><th>Holat</th><th>Javob</th><th></th></tr></thead><tbody>
+            ${mine.map(r => `<tr><td>${escapeHtml(r.type)}</td><td>${r.from} — ${r.to}</td><td>${daysBetween(r.from, r.to)}</td><td><span class="badge ${BADGE[r.status]}">${r.status}</span></td><td>${escapeHtml(r.reply || '')}</td><td>${r.status === 'Kutilmoqda' ? `<button class="btn btn-sm btn-danger" onclick="cancelReq(${r.id})">Bekor</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">Hali so\'rov yuborilmagan</td></tr>'}
+            </tbody></table></div></section>
+        <section><h2 style="margin-bottom:12px">🏖️ Mening ta'tillarim</h2><div class="table-responsive"><table>
+            <thead><tr><th>Tur</th><th>Sana</th><th>Kun</th><th>Holat</th></tr></thead><tbody>
+            ${mine2.map(l => `<tr><td>${escapeHtml(l.type)}</td><td>${l.from} — ${l.to}</td><td>${daysBetween(l.from, l.to)}</td><td>${leaveState(l)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Ta\'til yo\'q</td></tr>'}
+            </tbody></table></div></section>`;
+    }
+    function initLeave() {
+        $('rFrom').value = dateOffset(7); $('rTo').value = dateOffset(13);
+        const hint = () => { const f = $('rFrom').value, t = $('rTo').value; $('rHint').textContent = f && t && t >= f ? `Jami: ${daysBetween(f, t)} kun · Yillik qoldiq: ${leftDays} kun` : "⚠️ Sanalar noto'g'ri"; };
+        ['rFrom', 'rTo'].forEach(id => $(id).addEventListener('change', hint)); hint();
+    }
+    function sendRequest() {
+        const empId = user.empId, type = $('rType').value, from = $('rFrom').value, to = $('rTo').value, note = $('rNote').value.trim();
+        if (!from || !to || to < from) return showToast("Sanalarni to'g'ri kiriting", 'error');
+        if (from < todayStr()) return showToast("O'tgan sanaga so'rov yuborib bo'lmaydi", 'error');
+        if (overlaps(empId, from, to)) return showToast("Bu sanalarda ta'til yoki so'rov bor", 'error');
+        const left = ANNUAL_LEAVE_DAYS - usedAnnualLeave(empId, Number(from.slice(0, 4)));
+        if (type === 'Yillik' && daysBetween(from, to) > left) return showToast(`Yillik limit yetmaydi: ${left} kun qolgan`, 'error');
+        const list = getReqs();
+        list.push({ id: list.reduce((m, r) => Math.max(m, r.id), 0) + 1, empId, type, from, to, note, status: 'Kutilmoqda', created: todayStr(), reply: '' });
+        saveReqs(list);
+        logHistory("Ta'til so'rovi yuborildi", `${user.name}: ${type}, ${from} — ${to}`);
+        showToast("✅ So'rov yuborildi"); render();
+    }
+    function cancelReq(id) {
+        if (!confirm("So'rovni bekor qilasizmi?")) return;
+        saveReqs(getReqs().filter(r => !(r.id === id && r.empId === user.empId))); render();
+    }
+
+    /* ---------- Maosh ---------- */
+    function workDates(ym) {
+        const [y, m] = ym.split('-').map(Number), out = [];
+        for (let d = 1; d <= new Date(y, m, 0).getDate(); d++) {
+            const dt = new Date(y, m - 1, d), ds = toDateStr(dt), w = dt.getDay();
+            if (w && w !== 6 && !HOLIDAYS.includes(ds.slice(5))) out.push(ds);
+        }
+        return out;
+    }
+    function viewPay(e) {
+        return `<section class="no-print"><div class="controls"><input type="month" id="pm" value="${slipMonth}" onchange="slipMonth=this.value||slipMonth;render()">
+            <button class="btn btn-primary" onclick="window.print()">🖨️ Chop etish / PDF</button></div></section>${slipHtml(e, slipMonth)}`;
+    }
+    function slipHtml(e, month) {
+        const att = getAtt(), leaves = getLeaves().filter(l => l.empId === e.id);
+        const bonuses = (getJSON(PAYROLL_KEY, {})[month]) || {}, dates = workDates(month), wd = dates.length || 1;
+        let paid = 0, late = 0, absent = 0, annual = 0, sick = 0, unpaid = 0;
+        dates.forEach(ds => {
+            if (e.hired && ds < e.hired) return;
+            const lv = leaves.find(l => ds >= l.from && ds <= l.to);
+            if (lv) { if (lv.type === 'Kasallik') { sick++; paid += .8; } else if (lv.type === "O'z hisobidan" || lv.type === 'Oilaviy') unpaid++; else { annual++; paid++; } return; }
+            const v = (att.days[ds] || {})[e.id];
+            if (v === 'kelmadi') absent++; else { paid++; if (v === 'kechikdi') late++; }
+        });
+        const salary = Number(e.salary) || 0, ratio = paid / wd, perf = (att.perf || {})[e.id] ?? 80;
+        const pct = bonuses[e.id] ?? (perf >= 95 ? 10 : perf >= 90 ? 5 : 0);
+        const base = Math.round(salary * ratio), bonus = Math.round(salary * ratio * pct / 100), pen = Math.round(salary / wd * .1 * late);
+        const gross = Math.max(0, base + bonus - pen), tax = Math.round(gross * TAX_RATE), gift = giftFor(e.id, month), net = gross - tax + gift;
+        const ln = (t, s, v, c) => `<div class="ln ${c || ''}"><span>${t}${s ? `<small>${s}</small>` : ''}</span><b>${v}</b></div>`;
+        return `<div class="slip">
+            <div class="slip-h"><div><h2>«${escapeHtml(_SET.company || 'IT-Texnologiyalar')}»</h2><p>Maosh varaqasi — ${month}</p></div><div style="text-align:right"><p>Varaqa №</p><h2>${e.id.slice(-3)}-${month.replace('-', '')}</h2></div></div>
+            <div class="slip-b">
+                <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">${avatarHtml(e, 48)}<div><strong>${escapeHtml(e.name)}</strong><div class="sub-text">${escapeHtml(e.pos)}</div></div></div>
+                ${ln('Oklad', `${wd} ish kuni, to'langan: ${Math.round(paid * 10) / 10}`, formatMoney(salary))}
+                ${ln('Asosiy hisoblangan', `To'lov ulushi ${Math.round(ratio * 100)}%`, formatMoney(base))}
+                ${annual || sick || unpaid ? ln("Ta'tillar", `Yillik: ${annual}k · Kasallik: ${sick}k · Haqsiz: ${unpaid}k`, '') : ''}
+                ${absent ? ln('Kelmagan kunlar', absent + " kun to'lanmaydi", '', 'minus') : ''}
+                ${ln('Bonus', `Samaradorlik ${perf}% → ${pct}%`, '+' + formatMoney(bonus), 'plus')}
+                ${late ? ln('Kechikish jarimasi', late + ' marta', '−' + formatMoney(pen), 'minus') : ''}
+                ${ln('Jami hisoblangan', '', formatMoney(gross))}
+                ${ln(`Daromad solig'i (${Math.round(TAX_RATE * 100)}%)`, '', '−' + formatMoney(tax), 'minus')}
+                ${gift ? ln("🎁 Tug'ilgan kun sovg'asi", 'Soliqsiz', '+' + formatMoney(gift), 'plus') : ''}
+                <div class="total"><span>💳 Qo'lga beriladi</span><b>${formatMoney(net)}</b></div>
+            </div></div>`;
+    }
+
+    /* ---------- Profil ---------- */
+    function viewProfile(e) {
+        return `<section style="max-width:560px"><h2 style="margin-bottom:14px">👤 Mening ma'lumotlarim</h2>
+            <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px">${avatarHtml(e, 72)}
+                <div><label class="btn btn-sm" style="cursor:pointer">📷 Rasm yuklash<input type="file" accept="image/*" style="display:none" onchange="savePhoto(this)"></label></div></div>
+            <div class="form-grid">
+                <div class="form-group"><label>Ism</label><input value="${escapeHtml(e.name)}" disabled></div>
+                <div class="form-group"><label>Lavozim</label><input value="${escapeHtml(e.pos)}" disabled></div>
+                <div class="form-group"><label>Telefon</label><input id="fPhone" value="${escapeHtml(e.phone || '')}"></div>
+                <div class="form-group"><label>Email</label><input id="fEmail" type="email" value="${escapeHtml(e.email || '')}"></div>
+            </div>
+            <div class="sub-text" style="margin-bottom:12px">Ism, lavozim va oklad faqat HR tomonidan o'zgartiriladi.</div>
+            <button class="btn btn-primary" onclick="saveProfile()">💾 Saqlash</button></section>`;
+    }
+    function saveProfile() {
+        const phone = $('fPhone').value.trim(), email = $('fEmail').value.trim();
+        if (phone.length < 7) return showToast("Telefon raqamni to'g'ri kiriting", 'error');
+        if (email && !/^\S+@\S+\.\S+$/.test(email)) return showToast("Email noto'g'ri", 'error');
+        const list = getEmployees(), x = list.find(v => v.id === user.empId);
+        x.phone = phone; x.email = email; saveEmployees(list);
+        logHistory("Profil o'zgartirildi", `${x.name} aloqa ma'lumotlarini yangiladi`);
+        showToast('✅ Saqlandi'); render();
+    }
+    async function savePhoto(inp) {
+        try {
+            const data = await resizeImage(inp.files[0]);
+            const list = getEmployees(), x = list.find(v => v.id === user.empId);
+            x.photo = data; saveEmployees(list);
+            logHistory('Profil rasmi', `${x.name} rasmini yangiladi`); render();
+        } catch (err) { showToast('Rasm yuklanmadi', 'error'); }
+    }
+
+    /* ---------- Parol (server bo'lsa serverda, bo'lmasa shu brauzerda) ---------- */
+    function viewPass() {
+        return `<section style="max-width:460px">
+            ${user.must ? '<div class="warn">⚠️ Birinchi kirish: davom etish uchun o\'zingizning shaxsiy parolingizni o\'rnating.</div>' : ''}
+            <h2 style="margin-bottom:14px">🔒 Parolni o'zgartirish</h2>
+            <div class="form-group"><label>Joriy parol</label><input type="password" id="pCur" autocomplete="current-password"></div>
+            <div class="form-group"><label>Yangi parol (kamida 6 belgi)</label><input type="password" id="pNew" autocomplete="new-password"></div>
+            <div class="form-group"><label>Yangi parolni takrorlang</label><input type="password" id="pNew2" autocomplete="new-password"></div>
+            <button class="btn btn-primary" onclick="changePass()">💾 Saqlash</button></section>`;
+    }
+    async function changePass() {
+        const cur = $('pCur').value, n1 = $('pNew').value, n2 = $('pNew2').value;
+        if (n1.length < 6) return showToast("Yangi parol kamida 6 belgi bo'lsin", 'error');
+        if (n1 !== n2) return showToast('Parollar bir xil emas', 'error');
+
+        if (localStorage.getItem('it_token') === 'local') {        // serversiz rejim
+            const def = getJSON('it_settings', {}).empPass || 'xodim123';
+            const store = getJSON(EMP_PASS_KEY, {}), rec = store[user.empId];
+            const okCur = rec ? rec.h === await hashPass(cur) : cur === def;
+            if (!okCur) return showToast("Joriy parol noto'g'ri", 'error');
+            if (n1 === cur || n1 === def) return showToast("Yangi parol boshqacha bo'lsin", 'error');
+            store[user.empId] = { h: await hashPass(n1), must: false };
+            setJSON(EMP_PASS_KEY, store);
+            user.must = false; setJSON(SESSION_KEY, { ...user, must: false });
+            logHistory('Parol almashtirildi', user.name + ' parolini yangiladi');
+            showToast('✅ Parol yangilandi'); return go('home');
+        }
+
+        let r, j = {};
+        try {
+            r = await fetch('/api/change-password', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + localStorage.getItem('it_token') },
+                body: JSON.stringify({ current: cur, next: n1 })
+            });
+            j = await r.json();
+        } catch (e) { return showToast("Server bilan aloqa yo'q", 'error'); }
+        if (!r.ok) return showToast(j.error || 'Xatolik', 'error');
+        localStorage.setItem('it_token', j.token);
+        user.must = false; setJSON(SESSION_KEY, j.session);
+        logHistory('Parol almashtirildi', user.name + ' parolini yangiladi');
+        showToast('✅ Parol yangilandi'); go('home');
+    }
+
+    /* ---------- 5 daqiqa harakatsiz bo'lsa avtomatik chiqadi ---------- */
+    (function () {
+        const LIMIT = 5 * 60 * 1000; let last = Date.now(), warned = false;
+        const touch = () => { last = Date.now(); warned = false; };
+        ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'click'].forEach(ev => document.addEventListener(ev, touch, { passive: true }));
+        const check = () => {
+            const idle = Date.now() - last;
+            if (idle >= LIMIT) { sessionStorage.setItem('it_idle', '1'); logout(); }
+            else if (idle >= LIMIT - 30000 && !warned) { warned = true; showToast('⏱️ 30 soniyadan keyin avtomatik chiqasiz', 'warning'); }
+        };
+        setInterval(check, 5000);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+    })();
+
+    /* Bosh sahifada yangi e'lon va natijalar har daqiqa yangilanadi */
+    setInterval(() => { if (tab === 'home' && !document.hidden && typeof _pull === 'function') { _pull(); render(); } }, 60000);
+    setInterval(() => { const c = $('clock'); if (c) c.textContent = nowHM(); }, 15000);
+    go(user && user.must ? 'pass' : 'home');
+</script>
+</body>
+</html>

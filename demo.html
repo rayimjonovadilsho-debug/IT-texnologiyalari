@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT-HR — Demo ma'lumotlar</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="container">
+    <header><div><h1>Demo ma'lumotlar</h1><p>Taqdimot uchun boy ma'lumot yuklash</p></div><button class="theme-toggle-btn" onclick="toggleTheme()">🌙 / ☀️ Rejim</button></header>
+    <nav id="mainNav"></nav>
+    <section style="text-align:center;padding:40px 20px">
+        <h2 style="margin-bottom:10px">36 xodim · 3 oylik davomat · ta'tillar</h2>
+        <p class="sub-text" style="margin-bottom:22px">Diqqat: hozirgi xodimlar, davomat va ta'tillar o'chirilib, o'rniga demo ma'lumot yoziladi.</p>
+        <button class="btn btn-primary admin-only" style="padding:14px 28px;font-size:15px" onclick="load()">🚀 Boy demo ma'lumotni yuklash</button>
+    </section>
+</div>
+<script src="common.js"></script>
+<script>
+function load() {
+    if (!requireAdmin() || !confirm("Mavjud ma'lumotlar almashtiriladi. Davom etasizmi?")) return;
+    let s = 11; const r = () => (s = (s * 9301 + 49297) % 233280) / 233280, pick = a => a[Math.floor(r() * a.length)];
+    const M = ['Aziz','Jasur','Sardor','Bobur','Otabek','Sherzod','Doston','Akmal','Rustam','Behzod','Ulugbek','Jahongir','Timur','Eldor','Farrux','Anvar','Sanjar','Islom'];
+    const F = ['Malika','Dilnoza','Nodira','Zarina','Madina','Feruza','Shahzoda','Kamola','Gulnora','Laylo','Munisa','Sevara','Nilufar','Hilola','Aziza','Dildora','Shirin','Mohira'];
+    const S = ['Rahimov','Umarov','Karimov','Aliyev','Tursunov','Yusupov','Saidov','Abdullayev','Nazarov','Ergashev','Ismoilov','Hasanov'];
+    const lv = ["Boshlang'ich", "O'rta", 'Katta'], prj = getProjects().map(p => p.name);
+    const emps = [];
+    for (let i = 0; i < 36; i++) {
+        const male = i % 2 === 0, sur = S[(i * 5 + 3) % 12], lvl = Math.floor(r() * 3), dept = DEPARTMENTS[i % DEPARTMENTS.length];
+        const bd = new Date(1985 + Math.floor(r() * 17), Math.floor(r() * 12), 1 + Math.floor(r() * 28));
+        emps.push({ id: 'XOD-' + (101 + i), name: (male ? M[(i >> 1) % 18] : F[(i >> 1) % 18]) + ' ' + sur + (male ? '' : 'a'), dept, pos: lv[lvl] + ' mutaxassis',
+            project: prj.length ? prj[i % prj.length] : 'Biriktirilmagan', salary: (9 + lvl * 9 + Math.floor(r() * 8)) * 1000000,
+            format: pick(['Offisda', 'Offisda', 'Masofaviy', 'Gibrid']), status: i % 11 === 5 ? 'Sinov muddatida' : 'Faol',
+            email: 'xodim' + (101 + i) + '@it.uz', phone: '+998 9' + (0 + Math.floor(r() * 9)) + ' ' + (100 + Math.floor(r() * 899)) + ' ' + (10 + Math.floor(r() * 89)) + ' ' + (10 + Math.floor(r() * 89)),
+            birthdate: toDateStr(bd), hired: dateOffset(-Math.floor(60 + r() * 1400)) });
+    }
+    [2, 9, 17].forEach((k, j) => { emps[k].birthdate = '1996' + dateOffset(j * 3 + 1).slice(4); });
+    const att = { days: {}, perf: {} };
+    for (let d = -90; d <= 0; d++) {
+        const ds = dateOffset(d), w = new Date(ds).getDay(); if (w === 0 || w === 6 || (d === 0 && false)) continue;
+        att.days[ds] = {}; emps.forEach(e => { const x = r(); att.days[ds][e.id] = x < .84 ? 'keldi' : x < .93 ? 'kechikdi' : x < .97 ? 'sababli' : 'kelmadi'; });
+    }
+    emps.forEach(e => att.perf[e.id] = 65 + Math.floor(r() * 33));
+    const types = ['Yillik', 'Yillik', 'Kasallik', 'Oilaviy', "O'z hisobidan"], leaves = [];
+    [3, 8, 12, 20, 25, 30].forEach((k, j) => { const a = j < 2 ? -1 : j * 6 - 8; leaves.push({ id: j + 1, empId: emps[k].id, type: types[j % 5], from: dateOffset(a), to: dateOffset(a + 4), note: 'Demo' }); });
+    saveEmployees(emps); setJSON(ATT_KEY, att); saveLeaves(leaves); syncLeaveStatuses();
+    logHistory("Demo yuklandi", '36 xodim, 3 oylik davomat');
+    showToast('✅ Demo ma\'lumotlar yuklandi'); setTimeout(() => location.href = 'dashboard.html', 800);
+}
+</script>
+</body>
+</html>

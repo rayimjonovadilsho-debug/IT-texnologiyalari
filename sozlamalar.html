@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT-HR — Sozlamalar</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .mode { padding: 12px 16px; border-radius: 12px; font-size: 13px; font-weight: 600; margin-bottom: 16px; border: 1px solid; }
+        .mode.ok { background: rgba(16,185,129,.12); border-color: rgba(16,185,129,.4); color: #10b981; }
+        .mode.warn { background: rgba(245,158,11,.12); border-color: rgba(245,158,11,.4); color: #f59e0b; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header><div><h1>Sozlamalar</h1><p>Kompaniya, soliq, ta'til va ma'lumotlar</p></div><button class="theme-toggle-btn" onclick="toggleTheme()">🌙 / ☀️ Rejim</button></header>
+    <nav id="mainNav"></nav>
+
+    <section>
+        <h2 style="margin-bottom:16px">🏢 Umumiy sozlamalar</h2>
+        <div class="form-grid">
+            <div class="form-group"><label>Kompaniya nomi</label><input id="sCompany" placeholder="IT-Texnologiyalar"></div>
+            <div class="form-group"><label>Daromad solig'i (%)</label><input type="number" id="sTax" min="0" max="50" step="0.1"></div>
+            <div class="form-group"><label>Yillik ta'til limiti (kun)</label><input type="number" id="sLeave" min="1" max="60"></div>
+            <div class="form-group"><label>Xodimlar uchun boshlang'ich parol (birinchi kirish)</label><input id="sPass"></div>
+            <div class="form-group"><label>Sinov muddati (oy)</label><input type="number" id="sTrialMonths" min="1" max="12"></div>
+            <div class="form-group"><label>Sinov davridagi maosh (%)</label><input type="number" id="sTrialPay" min="10" max="100"></div>
+            <div class="form-group"><label>Tug'ilgan kun bonusi (so'm)</label><input type="number" id="sBd" min="0" step="1000"></div>
+        </div>
+        <p class="sub-text" style="margin-bottom:14px">Xodim kirishi: <b>xodim-login.html</b> sahifasi, login — xodim ID raqami (masalan <b>XOD-101</b>). Parol berilmagan xodim birinchi kirishda yuqoridagi boshlang'ich paroldan foydalanadi.</p>
+        <button class="btn btn-primary" onclick="save()">💾 Saqlash</button>
+    </section>
+
+    <section>
+        <h2 style="margin-bottom:16px">🔑 Xodim parollari</h2>
+        <div class="mode" id="modeBox"></div>
+        <div class="form-grid">
+            <div class="form-group"><label>Xodim</label><select id="pwEmp"></select></div>
+            <div class="form-group"><label>Xodim uchun parol (kamida 6 belgi)</label><input id="pwNew" placeholder="Masalan: Aziz2026"></div>
+        </div>
+        <div class="controls">
+            <button class="btn btn-primary" onclick="setEmpPass()">🔑 Parol o'rnatish</button>
+            <button class="btn" onclick="resetEmpPass()">↩️ Boshlang'ich holatga qaytarish</button>
+        </div>
+        <p class="sub-text" style="margin:12px 0">Xodim shu parol bilan kiradi va birinchi kirishda o'zi yangi parol o'rnatadi.</p>
+        <div class="table-responsive"><table>
+            <thead><tr><th>ID</th><th>Xodim</th><th>Parol holati</th></tr></thead>
+            <tbody id="pwList"></tbody>
+        </table></div>
+    </section>
+
+    <section>
+        <h2 style="margin-bottom:16px">💾 Ma'lumotlar</h2>
+        <div class="controls">
+            <button class="btn" onclick="backup()">⬇️ Zaxira nusxa yuklab olish</button>
+            <button class="btn" onclick="document.getElementById('file').click()">⬆️ Zaxiradan tiklash</button>
+            <input type="file" id="file" accept=".json" style="display:none" onchange="restore(this)">
+            <button class="btn btn-danger" onclick="resetAll()">🗑️ Hamma ma'lumotni o'chirish</button>
+        </div>
+        <p class="sub-text" id="info" style="margin-top:14px"></p>
+    </section>
+</div>
+<script src="common.js"></script>
+<script>
+    if (!isAdmin()) location.replace('dashboard.html');
+    const $ = id => document.getElementById(id), SKEY = 'it_settings';
+    const S = getJSON(SKEY, {});
+    $('sCompany').value = S.company || 'IT-Texnologiyalar';
+    $('sTax').value = S.tax ?? 12;
+    $('sLeave').value = S.leave ?? 24;
+    $('sPass').value = S.empPass || 'xodim123';
+    $('sTrialMonths').value = S.trialMonths ?? 3;
+    $('sTrialPay').value = S.trialPay ?? 80;
+    $('sBd').value = S.bdBonus ?? 100000;
+    const keys = () => Object.keys(localStorage).filter(k => k.startsWith('it_') && !LOCAL_ONLY.includes(k));
+    $('info').textContent = `Saqlangan bo'limlar: ${keys().length} ta`;
+
+    /* ---------- Xodim parollari ---------- */
+    const isLocal = () => localStorage.getItem('it_token') === 'local';
+    const authHdr = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + localStorage.getItem('it_token') });
+
+    $('modeBox').className = 'mode ' + (isLocal() ? 'warn' : 'ok');
+    $('modeBox').innerHTML = isLocal()
+        ? "⚠️ Serversiz rejim: parollar faqat shu brauzerda saqlanadi, xodim boshqa qurilmadan kira olmaydi. To'liq ishlashi uchun terminalda <b>node server.js</b> ni ishga tushirib, <b>http://localhost:3000</b> orqali kiring."
+        : "✅ Server rejimi: parollar serverda shifrlangan holda saqlanadi, xodimlar istalgan qurilmadan kira oladi.";
+
+    $('pwEmp').innerHTML = getEmployees().filter(e => e.status !== 'Ishdan ketgan').map(e => `<option value="${e.id}">${escapeHtml(e.id)} — ${escapeHtml(e.name)}</option>`).join('');
+
+    async function pwStatus() {
+        let st = {};
+        if (isLocal()) {
+            const s = getJSON(EMP_PASS_KEY, {});
+            Object.keys(s).forEach(id => st[id] = { must: !!s[id].must });
+        } else {
+            try { const r = await fetch('/api/password-status', { headers: authHdr() }); const j = await r.json(); st = j.status || {}; } catch (e) {}
+        }
+        $('pwList').innerHTML = getEmployees().filter(e => e.status !== 'Ishdan ketgan').map(e => {
+            const x = st[e.id];
+            const t = x ? (x.must ? "🔑 Parol berilgan (xodim hali o'zgartirmagan)" : "✅ Xodim o'z parolini o'rnatgan") : "— Boshlang'ich parol";
+            return `<tr><td>${escapeHtml(e.id)}</td><td>${escapeHtml(e.name)}</td><td>${t}</td></tr>`;
+        }).join('');
+    }
+
+    async function setEmpPass() {
+        const id = $('pwEmp').value, p = $('pwNew').value.trim();
+        if (p.length < 6) return showToast("Parol kamida 6 belgi bo'lsin", 'error');
+
+        if (isLocal()) {                                           // serversiz: shu brauzerda shifrlab saqlanadi
+            const s = getJSON(EMP_PASS_KEY, {});
+            s[id] = { h: await hashPass(p), must: true };
+            setJSON(EMP_PASS_KEY, s);
+            logHistory('Xodim paroli', id + " uchun parol o'rnatildi (mahalliy)");
+            $('pwNew').value = ''; pwStatus();
+            return showToast('✅ Parol saqlandi (faqat shu brauzerda)', 'info');
+        }
+
+        const call = () => fetch('/api/set-password', { method: 'POST', headers: authHdr(), body: JSON.stringify({ empId: id, password: p }) });
+        let r, j;
+        try {
+            r = await call(); j = await r.json().catch(() => null);
+            if (!r.ok && j && /topilmadi/.test(j.error || '')) {   // xodim serverda hali yo'q: yuboramiz va qayta urinamiz
+                saveEmployees(getEmployees());
+                r = await call(); j = await r.json().catch(() => null);
+            }
+        } catch (e) { return showToast("Server bilan aloqa yo'q. «node server.js» ishlayaptimi?", 'error'); }
+        if (!r.ok) return showToast((j && j.error) || 'Parol saqlanmadi', 'error');
+        logHistory('Xodim paroli', id + " uchun parol o'rnatildi");
+        $('pwNew').value = ''; pwStatus();
+        showToast('✅ Parol serverda saqlandi');
+    }
+
+    async function resetEmpPass() {
+        const id = $('pwEmp').value;
+        if (isLocal()) {
+            const s = getJSON(EMP_PASS_KEY, {}); delete s[id]; setJSON(EMP_PASS_KEY, s);
+        } else {
+            try {
+                const r = await fetch('/api/reset-password', { method: 'POST', headers: authHdr(), body: JSON.stringify({ empId: id }) });
+                if (!r.ok) return showToast('Xatolik', 'error');
+            } catch (e) { return showToast("Server bilan aloqa yo'q", 'error'); }
+        }
+        logHistory('Xodim paroli', id + " boshlang'ich parolga qaytarildi");
+        pwStatus(); showToast("Boshlang'ich parolga qaytarildi", 'info');
+    }
+    pwStatus();
+
+    /* ---------- Umumiy sozlamalar ---------- */
+    function save() {
+        const tax = Number($('sTax').value), leave = Number($('sLeave').value), pass = $('sPass').value.trim();
+        if (isNaN(tax) || tax < 0 || tax > 50) return showToast("Soliq 0 dan 50 gacha bo'lsin", 'error');
+        if (!leave || leave < 1) return showToast("Ta'til limitini to'g'ri kiriting", 'error');
+        if (pass.length < 4) return showToast("Parol kamida 4 belgi bo'lsin", 'error');
+        const trialMonths = Number($('sTrialMonths').value), trialPay = Number($('sTrialPay').value);
+        if (!trialMonths || trialMonths < 1 || trialMonths > 12) return showToast("Sinov muddati 1 dan 12 oygacha bo'lsin", 'error');
+        if (!trialPay || trialPay < 10 || trialPay > 100) return showToast("Sinov maoshi 10% dan 100% gacha bo'lsin", 'error');
+        setJSON(SKEY, { company: $('sCompany').value.trim() || 'IT-Texnologiyalar', tax, leave, empPass: pass, trialMonths, trialPay, bdBonus: Math.max(0, Number($('sBd').value) || 0) });
+        logHistory("Sozlamalar o'zgartirildi", `Soliq ${tax}%, ta'til ${leave} kun, sinov ${trialMonths} oy (${trialPay}%)`);
+        showToast('✅ Saqlandi. Sahifa yangilanmoqda...'); setTimeout(() => location.reload(), 900);
+    }
+
+    function backup() {
+        const data = {}; keys().forEach(k => data[k] = localStorage.getItem(k));
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+        a.download = `it_hr_zaxira_${todayStr()}.json`; a.click();
+        showToast('💾 Zaxira nusxa yuklandi');
+    }
+
+    function restore(input) {
+        const f = input.files[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = () => {
+            try {
+                const d = JSON.parse(r.result);
+                if (typeof d !== 'object' || !Object.keys(d).every(k => k.startsWith('it_'))) throw 0;
+                if (!confirm('Mavjud ma\'lumotlar zaxira bilan almashtiriladi. Davom etasizmi?')) return;
+                Object.entries(d).forEach(([k, v]) => !LOCAL_ONLY.includes(k) && localStorage.setItem(k, v));
+                showToast('✅ Tiklandi'); setTimeout(() => location.reload(), 800);
+            } catch (e) { showToast("Fayl formati noto'g'ri", 'error'); }
+            input.value = '';
+        };
+        r.readAsText(f);
+    }
+
+    function resetAll() {
+        if (!confirm("Hamma ma'lumot o'chadi (xodimlar, davomat, ta'til, maosh). Davom etasizmi?")) return;
+        if (prompt("Tasdiqlash uchun 'OCHIRISH' deb yozing") !== 'OCHIRISH') return;
+        keys().forEach(k => localStorage.removeItem(k));
+        showToast("🗑️ Hamma ma'lumot o'chirildi"); setTimeout(() => location.reload(), 800);
+    }
+</script>
+</body>
+</html>

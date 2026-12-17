@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT-Texnologiyalar — Oylik vedomost</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .bonus-input { width: 70px; padding: 6px 8px; border: 1px solid var(--border-color); background: var(--bg-inner); color: var(--text-color); border-radius: 6px; font-size: 13px; }
+        .formula { background: var(--bg-inner); border: 1px dashed var(--border-color); border-radius: 10px; padding: 12px 14px; font-size: 12px; color: var(--text-sub); line-height: 1.8; margin-bottom: 16px; }
+        .formula b { color: var(--text-color); }
+        .net { color: #10b981; font-weight: 800; }
+        .minus { color: #ef4444; }
+        .leave-tag { display: inline-block; font-size: 11px; padding: 2px 6px; border-radius: 5px; margin-top: 3px; background: rgba(59,130,246,.15); color: #60a5fa; }
+        .wd-info { font-size: 12px; color: var(--accent-blue); font-weight: 600; margin-bottom: 12px; }
+        .print-title { display: none; }
+        @media print { .print-title { display: block; margin-bottom: 10px; } header, nav, .stats-grid { display: none !important; } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <div>
+            <h1>«IT-Texnologiyalar» MChJ</h1>
+            <p>Oylik maosh hisoblash (vedomost)</p>
+        </div>
+        <button class="theme-toggle-btn" onclick="toggleTheme()">🌙 / ☀️ Rejim</button>
+    </header>
+
+    <nav id="mainNav"></nav>
+
+    <div class="stats-grid">
+        <div class="stat-card" style="--c:#3b82f6"><div class="title">💵 Jami hisoblangan</div><div class="value" id="sGross" style="font-size:18px">0</div></div>
+        <div class="stat-card" style="--c:#ef4444"><div class="title">🏛️ Soliq (12%)</div><div class="value" id="sTax" style="font-size:18px">0</div></div>
+        <div class="stat-card" style="--c:#10b981"><div class="title">💳 Qo'lga beriladi</div><div class="value" id="sNet" style="font-size:18px">0</div></div>
+        <div class="stat-card" style="--c:#8b5cf6"><div class="title">🎁 Jami bonuslar</div><div class="value" id="sBonus" style="font-size:18px">0</div></div>
+    </div>
+
+    <section>
+        <div class="print-title"><h2>«IT-Texnologiyalar» MChJ — <span id="printMonth"></span> oyi uchun ish haqi vedomosti</h2></div>
+        <div class="section-header">
+            <div>
+                <h2>💰 Ish haqi vedomosti</h2>
+                <p class="sub-text">Davomat, ta'til va bayramlar avtomatik hisobga olinadi. Bonus foizini admin o'zgartira oladi.</p>
+            </div>
+            <div class="controls">
+                <input type="month" id="month">
+                <button class="btn admin-only" onclick="resetBonuses()">↺ Bonuslarni avtomatik qilish</button>
+                <button class="btn" onclick="exportPayroll()">📊 CSV</button>
+                <button class="btn" onclick="printPayroll()">🖨️ Chop etish / PDF</button>
+            </div>
+        </div>
+
+        <div class="wd-info" id="wdInfo"></div>
+
+        <div class="formula">
+            📐 <b>Hisoblash tartibi:</b><br>
+            • <b>Ish kunlari:</b> oydagi kunlar − shanba/yakshanba − bayram kunlari<br>
+            • <b>Yillik ta'til:</b> 100% · <b>Kasallik:</b> 80% · <b>O'z hisobidan va Oilaviy ta'til:</b> to'lanmaydi (0%)<br>
+            • <b>Kelmadi:</b> to'lanmaydi · <b>Keldi / Kechikdi / Sababli:</b> to'lanadi · <b>Belgilanmagan kun:</b> ishlangan deb olinadi · <b>Ishga qabul qilinishdan oldingi kunlar:</b> to'lanmaydi<br>
+            • <b>Sinov muddati:</b> sinovdagi har bir kun Sozlamalardagi foizda to'lanadi (standart 80%)<br>
+            • <b>Bonus:</b> Oklad × to'lov ulushi × bonus% (samaradorlik ≥95% → 10%, ≥90% → 5%) · <b>Jarima:</b> har kechikish uchun kunlik maoshning 10%<br>
+            • <b>Hisoblangan = Asosiy + Bonus − Jarima</b> · <b>Soliq = Hisoblangan × 12%</b> · <b>Qo'lga = Hisoblangan − Soliq + 🎁 Tug'ilgan kun sovg'asi (soliqsiz)</b>
+        </div>
+
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr><th>Xodim</th><th>Oklad</th><th>Ish / Ta'til kunlari</th><th>To'lov ulushi</th><th>Bonus %</th><th>Bonus</th><th>Jarima / Chegirma</th><th>Hisoblangan</th><th>Soliq</th><th>Qo'lga</th></tr>
+                </thead>
+                <tbody id="payBody"></tbody>
+                <tfoot id="payFoot"></tfoot>
+            </table>
+        </div>
+    </section>
+</div>
+
+<script src="common.js"></script>
+<script>
+    const $ = id => document.getElementById(id);
+    $('month').value = todayStr().slice(0, 7);
+
+    // Har yili takrorlanadigan bayramlar (OY-KUN). Qonun bo'yicha o'zingiz tekshirib turing!
+    const HOLIDAYS = ['01-01', '03-08', '03-21', '05-09', '09-01', '10-01', '12-08'];
+    // Ro'za va Qurbon hayit, ko'chirilgan dam olish kunlarini shu yerga yozing: '2027-03-10'
+    const EXTRA_HOLIDAYS = [];
+
+    function autoBonus(perf) { return perf >= 95 ? 10 : perf >= 90 ? 5 : 0; }
+
+    // Oyning ish kunlari: shanba, yakshanba va bayramlarsiz
+    function getMonthWorkDates(ym) {
+        const [y, m] = ym.split('-').map(Number);
+        const totalDays = new Date(y, m, 0).getDate();
+        const dates = [];
+        for (let d = 1; d <= totalDays; d++) {
+            const dt = new Date(y, m - 1, d);
+            const w = dt.getDay();
+            const ds = toDateStr(dt);
+            if (w !== 0 && w !== 6 && !HOLIDAYS.includes(ds.slice(5)) && !EXTRA_HOLIDAYS.includes(ds)) dates.push(ds);
+        }
+        return dates;
+    }
+
+    function calc() {
+        const month = $('month').value;
+        const att = getJSON(ATT_KEY, { days: {}, perf: {} });
+        const leaves = getLeaves();
+        const bonuses = (getJSON(PAYROLL_KEY, {})[month]) || {};
+        const workDates = getMonthWorkDates(month);
+        const wd = workDates.length || 1;
+
+        return getEmployees().filter(e => e.status !== 'Ishdan ketgan').map(e => {
+            const empLeaves = leaves.filter(l => l.empId === e.id);
+            let paidUnits = 0;   // To'lanadigan kunlar ekvivalenti
+            let late = 0, absent = 0, annualDays = 0, sickDays = 0, unpaidDays = 0, notHired = 0, trialDays = 0;
+
+            workDates.forEach(dateStr => {
+                // 0. Xodim hali ishga qabul qilinmagan kun
+                if (e.hired && dateStr < e.hired) { notHired++; return; }
+
+                // Sinov muddatidagi kun: maosh Sozlamalardagi foizda (masalan 80%)
+                const k = onTrialAt(e, dateStr) ? TRIAL_PAY : 1;
+                if (k < 1) trialDays++;
+
+                // 1. Ta'til tekshiruvi
+                const activeLeave = empLeaves.find(l => dateStr >= l.from && dateStr <= l.to);
+                if (activeLeave) {
+                    const t = activeLeave.type || '';
+                    if (t === 'Kasallik') {
+                        sickDays++;
+                        paidUnits += 0.8 * k;  // Kasallik: 80%
+                    } else if (t === "O'z hisobidan" || t === 'Oilaviy') {
+                        unpaidDays++;          // To'lanmaydi
+                    } else {
+                        annualDays++;
+                        paidUnits += 1 * k;    // Yillik: 100%
+                    }
+                    return;
+                }
+
+                // 2. Davomat tekshiruvi
+                const status = (att.days && att.days[dateStr]) ? att.days[dateStr][e.id] : null;
+                if (status === 'kelmadi') {
+                    absent++;
+                } else if (status === 'kechikdi') {
+                    late++;
+                    paidUnits += 1 * k;
+                } else {
+                    paidUnits += 1 * k;        // keldi, sababli yoki belgilanmagan
+                }
+            });
+
+            const salary = Number(e.salary) || 0;
+            const dailyRate = salary / wd;
+            const ratio = paidUnits / wd;
+            const perf = (att.perf || {})[e.id] ?? 80;
+            const bonusPct = bonuses[e.id] ?? autoBonus(perf);
+
+            const base = Math.round(salary * ratio);
+            const bonus = Math.round(salary * ratio * bonusPct / 100);
+            const latePenalty = Math.round(dailyRate * 0.1 * late);
+            const leaveDeduction = salary - base;
+
+            const gross = Math.max(0, base + bonus - latePenalty);
+            const tax = Math.round(gross * TAX_RATE);
+            const gift = giftFor(e.id, month);   // tug'ilgan kun sovg'asi (soliqsiz)
+
+            return {
+                ...e, salary, wd, paidUnits: Number(paidUnits.toFixed(1)), ratio,
+                late, absent, annualDays, sickDays, unpaidDays, notHired, trialDays,
+                bonusPct, bonus, latePenalty, leaveDeduction, gross, tax, gift, net: gross - tax + gift
+            };
+        });
+    }
+
+    function render() {
+        const rows = calc();
+        const admin = isAdmin();
+        const wd = getMonthWorkDates($('month').value).length;
+        $('wdInfo').textContent = `📅 Bu oyda ${wd} ish kuni (shanba, yakshanba va bayramlar ayirilgan)`;
+
+        $('payBody').innerHTML = rows.map(r => {
+            const notes = [];
+            if (r.annualDays) notes.push(`🏖️ Yillik: ${r.annualDays}k`);
+            if (r.sickDays) notes.push(`🏥 Kasallik: ${r.sickDays}k (80%)`);
+            if (r.unpaidDays) notes.push(`📄 Haqsiz ta'til: ${r.unpaidDays}k`);
+            if (r.absent) notes.push(`❌ Kelmadi: ${r.absent}k`);
+            if (r.late) notes.push(`⏰ Kechikdi: ${r.late}x`);
+            if (r.notHired) notes.push(`🆕 Qabul qilinmagan: ${r.notHired}k`);
+            if (r.trialDays) notes.push(`🧪 Sinov: ${r.trialDays}k (${Math.round(TRIAL_PAY * 100)}%)`);
+
+            const totalMinus = r.latePenalty + r.leaveDeduction;
+
+            return `
+            <tr>
+                <td><span style="display:inline-flex;align-items:center;gap:8px">${avatarHtml(r, 28)}<span><strong>${escapeHtml(r.name)}</strong>${isOnTrial(r) ? ' <span class="leave-tag">🧪 Sinovda</span>' : ''}<div class="sub-text">${escapeHtml(r.pos)}</div></span></span></td>
+                <td>${formatMoney(r.salary)}</td>
+                <td>
+                    <strong>${r.paidUnits}</strong> / ${r.wd} kun
+                    ${notes.length ? `<div><span class="leave-tag">${notes.join(' · ')}</span></div>` : ''}
+                </td>
+                <td>${Math.round(r.ratio * 100)}%</td>
+                <td><input type="number" class="bonus-input" min="0" max="100" value="${r.bonusPct}" ${admin ? '' : 'disabled'} onchange="setBonus('${r.id}', this.value)"></td>
+                <td>${formatMoney(r.bonus)}</td>
+                <td class="${totalMinus ? 'minus' : ''}">
+                    ${totalMinus ? '−' + formatMoney(totalMinus) : '—'}
+                    ${r.latePenalty && r.leaveDeduction ? `<div class="sub-text">Kechikish: −${formatMoney(r.latePenalty)}</div>` : ''}
+                </td>
+                <td><strong>${formatMoney(r.gross)}</strong></td>
+                <td class="minus">−${formatMoney(r.tax)}</td>
+                <td class="net">${formatMoney(r.net)}${r.gift ? `<div class="sub-text">🎁 shundan ${formatMoney(r.gift)} tug'ilgan kun sovg'asi</div>` : ''}</td>
+            </tr>`;
+        }).join('');
+
+        const sum = k => rows.reduce((s, r) => s + r[k], 0);
+        const totalDeductions = rows.reduce((s, r) => s + r.latePenalty + r.leaveDeduction, 0);
+
+        $('payFoot').innerHTML = `
+            <tr>
+                <td>JAMI (${rows.length} nafar)</td><td>${formatMoney(sum('salary'))}</td><td></td><td></td><td></td>
+                <td>${formatMoney(sum('bonus'))}</td><td>${totalDeductions ? '−' + formatMoney(totalDeductions) : '—'}</td>
+                <td>${formatMoney(sum('gross'))}</td><td>${formatMoney(sum('tax'))}</td><td class="net">${formatMoney(sum('net'))}</td>
+            </tr>`;
+        $('sGross').textContent = formatMoney(sum('gross'));
+        $('sTax').textContent = formatMoney(sum('tax'));
+        $('sNet').textContent = formatMoney(sum('net'));
+        $('sBonus').textContent = formatMoney(sum('bonus') + sum('gift'));
+    }
+
+    function setBonus(id, v) {
+        if (!requireAdmin()) return render();
+        const month = $('month').value;
+        const all = getJSON(PAYROLL_KEY, {});
+        all[month] = all[month] || {};
+        all[month][id] = Math.max(0, Math.min(100, Number(v) || 0));
+        setJSON(PAYROLL_KEY, all);
+        logHistory("Bonus o'zgartirildi", `${id}: ${month} oyi uchun ${all[month][id]}%`);
+        render();
+        showToast('Bonus yangilandi', 'info');
+    }
+
+    function resetBonuses() {
+        if (!requireAdmin()) return;
+        const month = $('month').value;
+        const all = getJSON(PAYROLL_KEY, {});
+        delete all[month];
+        setJSON(PAYROLL_KEY, all);
+        render();
+        showToast('Bonuslar avtomatik hisoblandi', 'info');
+    }
+
+    function exportPayroll() {
+        downloadCSV(`Vedomost_${$('month').value}.csv`,
+            ['ID', 'Xodim', 'Lavozim', 'Oklad', "To'langan kunlar", 'Yillik (kun)', 'Kasallik (kun)', "Haqsiz ta'til (kun)", 'Kelmadi (kun)', 'Sinov (kun)', 'Ulush %', 'Bonus %', 'Bonus', 'Jarima va chegirma', 'Hisoblangan', 'Soliq', "Tug'ilgan kun sovg'asi", "Qo'lga"],
+            calc().map(r => [r.id, r.name, r.pos, r.salary, `${r.paidUnits}/${r.wd}`, r.annualDays, r.sickDays, r.unpaidDays, r.absent, r.trialDays, Math.round(r.ratio * 100), r.bonusPct, r.bonus, r.latePenalty + r.leaveDeduction, r.gross, r.tax, r.gift, r.net]));
+    }
+
+    function printPayroll() {
+        $('printMonth').textContent = $('month').value;
+        window.print();
+    }
+
+    $('month').addEventListener('change', render);
+    render();
+</script>
+</body>
+</html>
